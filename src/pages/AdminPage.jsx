@@ -1,4 +1,5 @@
 // Nexa Customs Admin Panel v2
+import { parseOrderItems } from '../lib/proofSpecs';
 import { useState, useRef, useEffect } from 'react';
 import { useApp, sendEmailJS } from '../context/AppContext';
 import { signIn, signOut, getAccessToken, authHeaders, sessionEmail } from '../lib/adminSession';
@@ -2029,10 +2030,11 @@ function OrdersTab() {
       const rows = await prev.json();
       const version = (rows[0]?.version || 0) + 1;
       await fetch(`${url}/rest/v1/proofs?order_number=eq.${encodeURIComponent(orderNo)}&status=eq.pending`, { method: 'PATCH', headers, body: JSON.stringify({ status: 'superseded' }) });
-      const res = await fetch(`${url}/rest/v1/proofs`, {
-        method: 'POST', headers,
-        body: JSON.stringify({ token, order_number: orderNo, customer_name: order.customer_name || '', customer_email: order.customer_email || '', file_url: fileUrl, file_name: decodeURIComponent(String(fileUrl).split('/').pop() || ''), version }),
-      });
+      const row = { token, order_number: orderNo, customer_name: order.customer_name || '', customer_email: order.customer_email || '', file_url: fileUrl, file_name: decodeURIComponent(String(fileUrl).split('/').pop() || ''), version };
+      // Save the order details with the proof so the customer sees them beside it (needs 05_proof_specs.sql).
+      // If that column does not exist yet, save the proof without it so sending a proof never breaks.
+      let res = await fetch(`${url}/rest/v1/proofs`, { method: 'POST', headers, body: JSON.stringify({ ...row, specs: { items: parseOrderItems(order.items) } }) });
+      if (!res.ok) res = await fetch(`${url}/rest/v1/proofs`, { method: 'POST', headers, body: JSON.stringify(row) });
       if (!res.ok) throw new Error('could not save proof');
       loadProofs(url, key);
       return { link: `${site}/proof/${token}`, approvalPage: true };

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useApp, sendEmailJS, sendTelegram } from '../context/AppContext';
 import { buildEmail, buildAlertEmail, alertRecipients } from '../lib/emailBuilder';
+import ProofViewer from '../components/ProofViewer';
 
 const fmtDate = d => (d ? new Date(d).toLocaleDateString('en-CA', { year: 'numeric', month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '');
 const isPdf = u => /\.pdf(\?|$)/i.test(u || '');
@@ -121,22 +122,46 @@ export default function ProofPage() {
   const superseded = proof.status === 'superseded';
 
   return (
-    <div className="W" style={{ padding: '36px 0 70px', maxWidth: 920 }}>
+    <div className="W" style={{ padding: '36px 0 70px', maxWidth: 1180 }}>
       <div style={{ fontSize: 12, color: 'var(--mu)', textTransform: 'uppercase', letterSpacing: '.08em', marginBottom: 6 }}>Order {proof.order_number}{proof.version > 1 ? ` · Proof version ${proof.version}` : ''}</div>
       <h1 className="D" style={{ fontSize: 'clamp(28px,4vw,40px)', marginBottom: 8 }}>Your proof{proof.customer_name ? `, ${String(proof.customer_name).split(' ')[0]}` : ''}</h1>
       <p style={{ color: 'var(--mu)', lineHeight: 1.7, maxWidth: 680, marginBottom: 22 }}>
         Please check it carefully: spelling, phone numbers and addresses, colours, sizes and image quality. When you’re happy, approve it below. If something needs to change, tell us exactly what and we’ll send a new proof.
       </p>
 
-      {/* The proof itself */}
-      <div style={{ ...card, padding: 14, marginBottom: 14, background: '#f3f3f1' }}>
-        {isPdf(proof.file_url)
-          ? <iframe title="Proof" src={proof.file_url} style={{ width: '100%', height: '72vh', minHeight: 420, border: 0, background: '#fff', display: 'block' }} />
-          : <img src={proof.file_url} alt={`Proof for order ${proof.order_number}`} style={{ display: 'block', maxWidth: '100%', margin: '0 auto' }} />}
-      </div>
-      <div style={{ fontSize: 13, marginBottom: 26 }}>
-        <a href={proof.file_url} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--o)' }}>Open the proof full size ↗</a>
-        <span style={{ color: 'var(--mu)' }}> · on a phone, use this link to zoom in</span>
+      {/* The proof itself + the order details it should match */}
+      <div className="pr-grid" style={{ marginBottom: 26 }}>
+        <div>
+          <ProofViewer url={proof.file_url} pdf={isPdf(proof.file_url)} alt={`Proof for order ${proof.order_number}`} />
+          <div style={{ fontSize: 13, marginTop: 10 }}>
+            <a href={proof.file_url} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--o)' }}>Open the proof full size ↗</a>
+            <span style={{ color: 'var(--mu)' }}> · on a phone, pinch to zoom in there</span>
+          </div>
+        </div>
+        <aside className="pr-specs" aria-label="Item specifications">
+          <h2 className="D">Item specifications</h2>
+          <dl>
+            <dt>Order #</dt><dd>{proof.order_number}</dd>
+            {proof.version > 1 && (<><dt>Proof</dt><dd>Version {proof.version}</dd></>)}
+            {proof.sent_at && (<><dt>Sent</dt><dd>{fmtDate(proof.sent_at)}</dd></>)}
+          </dl>
+          {(proof.specs?.items || []).map((it, i) => (
+            <div key={i}>
+              <hr />
+              <dl>
+                <dt>Item</dt><dd><strong>{it.name}</strong></dd>
+                {it.qty && (<><dt>Qty</dt><dd>{Number(it.qty).toLocaleString('en-CA')}</dd></>)}
+                {it.speed && (<><dt>Turnaround</dt><dd>{it.speed}</dd></>)}
+              </dl>
+              {it.options?.length > 0 && (
+                <ul>{it.options.map((o, j) => <li key={j}>{o}</li>)}</ul>
+              )}
+            </div>
+          ))}
+          <p style={{ fontSize: 12, color: 'var(--mu)', lineHeight: 1.6, marginTop: 14 }}>
+            Does anything here not match what you ordered? Choose “Request changes” below and tell us.
+          </p>
+        </aside>
       </div>
 
       {superseded && (

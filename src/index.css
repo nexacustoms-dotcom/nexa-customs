@@ -115,3 +115,36 @@ img{max-width:100%}
   a{color:#000 !important;text-decoration:none !important}
   * {box-shadow:none !important;}
 }
+
+/* ── Proof page: viewer + specifications ───────────────────────────────────── */
+.pr-grid{display:grid;grid-template-columns:minmax(0,1fr) 310px;gap:22px;align-items:start}
+@media(max-width:900px){.pr-grid{grid-template-columns:1fr}}
+.pv{background:#2b2b2b;border-radius:12px;overflow:hidden;border:1px solid var(--bd)}
+.pv-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;background:#333;color:#fff}
+.pv-tabs,.pv-zoom{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.pv-bar button{background:#444;color:#fff;border:1px solid #555;border-radius:8px;padding:7px 12px;font-size:13px;cursor:pointer;font-family:inherit;min-height:34px}
+.pv-bar button:hover:not(:disabled){border-color:var(--o)}
+.pv-bar button:disabled{opacity:.4;cursor:default}
+.pv-tabs button.on{background:var(--o);color:#000;border-color:var(--o);font-weight:600}
+.pv-zoom span{min-width:46px;text-align:center;font-size:13px}
+.pv-body{display:flex;height:min(72vh,760px);min-height:420px}
+.pv-rail{display:flex;flex-direction:column;gap:10px;padding:10px;background:#3a3a3a;overflow:auto;width:116px;flex:none}
+.pv-thumb{background:#2b2b2b;border:2px solid transparent;border-radius:8px;padding:6px;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:4px;color:#ddd;font-size:12px;font-family:inherit}
+.pv-thumb.on{border-color:var(--o)}
+.pv-thumb canvas{background:#fff;display:block}
+.pv-area{flex:1;min-width:0;overflow:auto;background:#d0d0d0;display:grid;place-items:center;padding:12px;touch-action:pan-x pan-y;-webkit-overflow-scrolling:touch}
+.pv-canvas{display:block;background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.35);margin:auto}
+.pv-msg{color:#444;font-size:14px}
+.pv-full{position:fixed;inset:0;z-index:3000;border-radius:0;border:0;display:flex;flex-direction:column;height:100vh;height:100dvh}
+.pv-full .pv-body{flex:1;height:auto;min-height:0}
+@media(max-width:700px){
+  .pv-body{flex-direction:column}
+  .pv-rail{display:none}   /* the Front / Back buttons above already do this job on a phone */
+}
+.pr-specs{background:var(--s1,var(--s2));border:1px solid var(--bd);border-radius:12px;padding:18px}
+.pr-specs h2{font-size:19px;margin-bottom:12px}
+.pr-specs dl{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:13px;margin:0}
+.pr-specs dt{color:var(--mu);white-space:nowrap}
+.pr-specs dd{margin:0;word-break:break-word}
+.pr-specs hr{border:0;border-top:1px solid var(--bd);margin:14px 0}
+.pr-specs ul{margin:6px 0 0 18px;padding:0;font-size:13px;line-height:1.55}
