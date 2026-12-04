@@ -57,7 +57,7 @@ export const DEFAULT_NOTIFY = {
     color: '#f97316',
     phone: '(437) 997-9921',
     address: 'Nexa Customs Inc., 6033 Shawson Dr, Unit 40, Mississauga, ON L5T 1H8',
-    hours: 'Mon–Fri 10 AM–8 PM, Sat by appointment',
+    hours: 'Mon–Fri 10 AM–8 PM, closed weekends',
     website: 'https://nexacustoms.ca',
     contactLine: 'Questions about your order? Reply to this email or call {phone}.',
     footerText: '',

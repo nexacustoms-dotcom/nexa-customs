@@ -177,6 +177,36 @@
       "permanent": true
     },
     {
+      "source": "/product/car-magnet-signs",
+      "destination": "/products/vehicle-graphics/magnetic-vehicle-signs",
+      "permanent": true
+    },
+    {
+      "source": "/product/4mm-coroplast-sign-full-color-outdoor-signs",
+      "destination": "/products/signs-banners/custom-coroplast-sign",
+      "permanent": true
+    },
+    {
+      "source": "/product/4mm-foam-board-display",
+      "destination": "/products/foam-boards/custom-foam-board",
+      "permanent": true
+    },
+    {
+      "source": "/track-order",
+      "destination": "/order-status",
+      "permanent": true
+    },
+    {
+      "source": "/track-order/:path*",
+      "destination": "/order-status",
+      "permanent": true
+    },
+    {
+      "source": "/about-us",
+      "destination": "/about",
+      "permanent": true
+    },
+    {
       "source": "/product/:slug",
       "destination": "/products",
       "permanent": true

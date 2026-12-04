@@ -9,7 +9,7 @@ const PAGES = {
     service: 'Vinyl Window Graphics',
     city: 'Toronto',
     productId: 'vinyl-window-graphics',
-    metaTitle: 'Window Graphics Toronto — Storefront Vinyl Decals | Nexa Customs',
+    metaTitle: 'Window Graphics Toronto — Storefront Decals | Nexa Customs',
     metaDesc: 'Custom vinyl window graphics for Toronto storefronts. Perforated, opaque & clear vinyl. GTA-wide delivery from our Mississauga shop. Free proof.',
     h1: 'Window Graphics for Toronto Storefronts',
     intro: "Toronto's retail strips and office towers run on storefront visibility — a blank window is wasted marketing space on some of the highest foot-traffic streets in the country. We print and ship vinyl window graphics to businesses across Toronto from our shop in Mississauga, usually a 30–45 minute drive depending on where you're located in the city.",
@@ -27,7 +27,7 @@ const PAGES = {
     service: 'Vinyl Window Graphics',
     city: 'Brampton',
     productId: 'vinyl-window-graphics',
-    metaTitle: 'Window Graphics Brampton — Storefront & Office Vinyl | Nexa Customs',
+    metaTitle: 'Window Graphics Brampton — Storefront Vinyl | Nexa Customs',
     metaDesc: 'Custom window graphics for Brampton storefronts & offices. Perforated, opaque or clear vinyl, professionally sized to your windows. Free proof.',
     h1: 'Window Graphics for Brampton Businesses',
     intro: "Brampton's mix of plaza retail, industrial-park showrooms, and strip-mall storefronts each call for a different window graphic approach — a warehouse showroom window isn't the same job as a salon front on a busy plaza. We measure and size every job to your actual windows rather than shipping a generic stock size, and we're a short drive away in Mississauga for same-day pickup if needed.",
@@ -430,7 +430,7 @@ export default function LocationServicePage({ slug }) {
           </div>
           <div style={{ flex: '1 1 220px' }}>
             <div style={{ fontSize: 11, fontWeight: 700, letterSpacing: '.08em', textTransform: 'uppercase', color: 'var(--mu)', marginBottom: 8 }}>Hours</div>
-            <div style={{ fontSize: 13, color: 'var(--mu)', lineHeight: 1.9, whiteSpace: 'pre-line' }}>{store?.hours || 'Mon–Fri: 10:00 AM – 8:00 PM\nSat: By Appointment\nSun: Closed'}</div>
+            <div style={{ fontSize: 13, color: 'var(--mu)', lineHeight: 1.9, whiteSpace: 'pre-line' }}>{store?.hours || 'Mon–Fri: 10:00 AM – 8:00 PM\nSat–Sun: Closed'}</div>
             <a href="https://www.google.com/maps/search/?api=1&query=6033+Shawson+Dr+Unit+40+Mississauga+ON" target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', marginTop: 10, fontSize: 13, color: 'var(--o)' }}>Get directions →</a>
           </div>
         </div>

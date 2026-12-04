@@ -233,7 +233,7 @@ export function Footer() {
 
         {/* Bottom bar */}
         <div style={{ borderTop: '1px solid var(--bd)', padding: '16px 0', display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 11, color: 'var(--mu)', flexWrap: 'wrap', gap: 10 }}>
-          <span>{store.footer_copy}</span>
+          <span>{String(store.footer_copy || '').replace(/©\s*\d{4}(\s*[-–]\s*\d{4})?/, `© ${new Date().getFullYear()}`)}</span>
           <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap' }}>
             {[['Terms','terms'],['Privacy','privacy'],['Shipping','shipping'],['Returns','returns'],['FAQ','faq'],['About','about'],['Contact','contact']].map(([l, p]) => (
               <span key={l} onClick={() => go(p)} style={{ cursor: 'pointer' }}

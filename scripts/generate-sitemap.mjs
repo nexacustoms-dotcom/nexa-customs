@@ -6,8 +6,6 @@
 import { readFileSync, writeFileSync } from "fs";
 import { DOMAIN, loadDefaults, fetchProductOverrides, fetchConfig, mergeProducts, isPublishable } from "./lib/live-data.mjs";
 
-const today = new Date().toISOString().slice(0, 10);
-
 const CORE_PAGES = [
   ["/",           "1.0", "weekly"],
   ["/products",   "0.9", "weekly"],
@@ -22,9 +20,11 @@ const CORE_PAGES = [
   ["/turnaround", "0.5", "monthly"],
 ];
 
-const url = (loc, priority, changefreq) => `  <url>
-    <loc>${loc}</loc>
-    <lastmod>${today}</lastmod>
+// <lastmod> is only written when we really know the date (blog posts). A sitemap that says every page
+// changed "today" on every deploy teaches Bing and Google to ignore lastmod completely.
+const url = (loc, priority, changefreq, lastmod) => `  <url>
+    <loc>${loc}</loc>${lastmod ? `
+    <lastmod>${lastmod}</lastmod>` : ''}
     <changefreq>${changefreq}</changefreq>
     <priority>${priority}</priority>
   </url>`;
@@ -66,7 +66,10 @@ if (adminAdded) console.log(`   + ${adminAdded} product(s) you created in Admin 
 
 if (customPages.length) {
   urls.push(`  <!-- ═══ Custom pages ═══ -->`);
-  customPages.forEach(p => urls.push(url(`${DOMAIN}/blog/${p.slug}`, "0.5", "monthly")));
+  customPages.forEach(p => {
+    const ts = /^cp-(\d{13})$/.exec(p.id || "");              // pages made in Admin carry their creation time in the id
+    urls.push(url(`${DOMAIN}/blog/${p.slug}`, "0.5", "monthly", ts ? new Date(Number(ts[1])).toISOString().slice(0, 10) : ""));
+  });
 }
 
 // Location + service landing pages — read straight from the page file so a

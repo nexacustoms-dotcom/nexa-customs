@@ -49,7 +49,7 @@ export default function HomePage() {
               <button className="btn btn-ghost" onClick={() => navigate('/quote')}>Get a Free Quote</button>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 22, flexWrap: 'wrap' }}>
-              {[['10K+', 'Orders Completed'], ['500+', 'Happy Clients'], ['24hr', 'Rush Available'], ['4.9★', 'Google Rating']].map(([n, l], i, arr) => (
+              {[['10K+', 'Orders Completed'], ['500+', 'Happy Clients'], ['24hr', 'Rush Available'], [`${store.google_rating || '5.0'}★`, 'Google Rating']].map(([n, l], i, arr) => (
                 <div key={l} style={{ display: 'flex', alignItems: 'center', gap: 22 }}>
                   <div>
                     <div style={{ fontFamily: "'Barlow Condensed',sans-serif", fontWeight: 800, fontSize: 26, lineHeight: 1 }}>{n}</div>
@@ -99,7 +99,7 @@ export default function HomePage() {
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 12, marginTop: 18 }} className="hero-trust-grid">
-              {[[ICONS.star(18), '4.9/5', 'Google'], [ICONS.bolt(18), 'Same Day', 'Pickup'], [ICONS.check(18), 'Free Proof', 'Included'], ['🍁', 'Proudly', 'Canadian']].map(([ico, v, l]) => (
+              {[[ICONS.star(18), `${store.google_rating || '5.0'}/5`, 'Google'], [ICONS.bolt(18), 'Same Day', 'Pickup'], [ICONS.check(18), 'Free Proof', 'Included'], ['🍁', 'Proudly', 'Canadian']].map(([ico, v, l]) => (
                 <div key={l} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, background: 'var(--sf)', border: '1px solid var(--bd)', borderRadius: 10, padding: '14px 8px', textAlign: 'center' }}>
                   <span style={{ color: 'var(--o)', display: 'flex', fontSize: typeof ico === 'string' ? 18 : undefined, lineHeight: 1 }}>{ico}</span>
                   <div style={{ fontSize: 13, fontWeight: 700 }}>{v}</div>
@@ -177,7 +177,7 @@ export default function HomePage() {
           {store.google_review_url && (
             <a href={store.google_review_url} target="_blank" rel="noreferrer" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, marginBottom: 22, padding: '8px 14px', background: 'var(--sf)', border: '1px solid var(--bd)', borderRadius: 30, textDecoration: 'none', color: 'var(--tx)', fontSize: 12 }}>
               <span style={{ color: 'var(--o)' }}>★★★★★</span>
-              <strong>{store.google_rating || '4.9'}</strong>
+              <strong>{store.google_rating || '5.0'}</strong>
               <span style={{ color: 'var(--mu)' }}>{store.google_review_count ? `(${store.google_review_count} reviews)` : ''} on Google</span>
             </a>
           )}

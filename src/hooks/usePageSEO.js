@@ -27,11 +27,11 @@ const TITLES = {
 
 // All descriptions trimmed to 120–158 chars (sweet spot for Google & Bing)
 const DESCRIPTIONS = {
-  '/':          "GTA's trusted print shop near you in Mississauga. Business cards, banners, wraps & stickers. Same-day pickup in Mississauga, ships across Canada. (437) 997-9921.",
+  '/':          "GTA's trusted print shop near you in Mississauga. Business cards, banners, wraps & stickers. Same-day pickup, ships across Canada. (437) 997-9921.",
   '/products':  'Browse 80+ print products near you — business cards, banners, vehicle wraps, stickers & signs. Serving Toronto, Mississauga, Brampton, GTA & Ontario.',
-  '/blog':      'Practical guides on print materials, sign regulations, and getting the most out of your order — from the GTA print shop that prints it. Nexa Customs, Mississauga.',
+  '/blog':      'Practical guides on print materials, sign rules and getting the most out of your order, from the GTA print shop that prints it. Nexa Customs, Mississauga.',
   '/quote':     'Get a free custom print quote from Nexa Customs. Serving Toronto, Mississauga, Brampton, Oakville GTA. Ships Canada-wide. Reply within 1 business day.',
-  '/contact':   'Contact Nexa Customs at (437) 997-9921. Located in Mississauga, GTA. Free pickup or Canada-wide shipping. Mon–Fri 10AM–8PM, Sat by appointment.',
+  '/contact':   'Contact Nexa Customs at (437) 997-9921. Located in Mississauga, GTA. Free pickup or Canada-wide shipping. Mon–Fri 10AM–8PM, closed weekends.',
   '/about':     "Nexa Customs Inc. — GTA print shop serving Toronto, Mississauga, Brampton & Oakville. Business cards, signs, vehicle wraps & more. Quality guaranteed.",
   '/faq':       'FAQ for Nexa Customs print shop. File formats, turnaround times, GTA pickup, Canada shipping, free proofs and order tracking explained.',
   '/shipping':  'Free pickup in Mississauga. Canada-wide shipping via Canada Post or courier at flat rates. Fast, reliable, trackable.',
@@ -73,6 +73,43 @@ const CAT_DESCS = {
   'posters-canvas':   'Poster & canvas printing in GTA. Large format, photo prints, art reproductions, canvas wraps. Ships Canada-wide. Rush available.',
 };
 
+// Keep descriptions at or under 160 characters (what Bing and Google show in full)
+function clampDesc(d) {
+  const t = String(d || '').replace(/\s+/g, ' ').trim();
+  if (t.length <= 160) return t;
+  const cut = t.slice(0, 157);
+  return cut.slice(0, cut.lastIndexOf(' ') > 100 ? cut.lastIndexOf(' ') : 157).replace(/[,;:\u2014-]+$/, '') + '...';
+}
+
+// Structured data (JSON-LD) for search engines and AI answer engines.
+// Written into the page by usePageSEO below; the pre-rendered HTML therefore contains it.
+const abs = u => (/^https?:\/\//.test(u) ? u : u ? DOMAIN + (u.startsWith('/') ? u : '/' + u) : '');
+function crumbs(list) {
+  return { '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+    itemListElement: list.map(([name, url], i) => ({ '@type': 'ListItem', position: i + 1, name, item: abs(url) })) };
+}
+function productLd(p, canonical, desc) {
+  const tiers = (p.pricing || []).map(t => Number(t.p) || 0).filter(n => n > 0);
+  if (!tiers.length || !p.name) return null;          // never publish a product without a real price
+  const first = Number(p.pricing[0].p) || tiers[0];   // same "from" price the shop and Google feed show
+  const imgs = (p.imgs || []).filter(Boolean).slice(0, 4).map(abs);
+  return { '@context': 'https://schema.org', '@type': 'Product', '@id': canonical + '#product',
+    name: p.name, description: String(p.desc || desc || '').slice(0, 500), sku: p.id, url: canonical,
+    ...(imgs.length ? { image: imgs } : {}),
+    brand: { '@type': 'Brand', name: 'Nexa Customs' },
+    offers: { '@type': 'AggregateOffer', priceCurrency: 'CAD', lowPrice: first.toFixed(2), highPrice: Math.max(...tiers).toFixed(2),
+      offerCount: tiers.length, availability: 'https://schema.org/InStock', url: canonical, seller: { '@id': DOMAIN } } };
+}
+function setLd(blocks) {
+  document.querySelectorAll('script[data-seo-ld]').forEach(n => n.remove());
+  const list = blocks.filter(Boolean);
+  if (!list.length) return;
+  const el = document.createElement('script');
+  el.type = 'application/ld+json'; el.setAttribute('data-seo-ld', '1');
+  el.textContent = JSON.stringify(list);
+  document.head.appendChild(el);
+}
+
 // Ensures a <meta> or <link> tag exists, creates it if missing
 function ensureTag(selector, tag, attrs) {
   let el = document.querySelector(selector);
@@ -86,7 +123,8 @@ function ensureTag(selector, tag, attrs) {
 
 // The title/description a product page gets when you have not written your own in Admin → SEO.
 function productDefaults(p) {
-  const title = `${p.name} \u2014 Nexa Customs \u2014 GTA Print Shop`;
+  const long = `${p.name} \u2014 Nexa Customs \u2014 GTA Print Shop`;
+  const title = long.length > 60 ? `${p.name} \u2014 Nexa Customs` : long;   // keep titles under ~60 characters
   // Product desc: keep under 158 chars. Never fall back to the homepage description (duplicate meta descriptions).
   const rawDesc = p.desc
     ? `${p.desc} Free proof, same-day pickup in Mississauga GTA or ships Canada-wide.`
@@ -183,6 +221,44 @@ export function usePageSEO() {
     const robotsEl = ensureTag('meta[name="robots"]', 'meta', { name: 'robots' });
     robotsEl.setAttribute('content', shouldIndex ? 'index, follow' : 'noindex, nofollow');
 
+    desc = clampDesc(desc);
+
+    // Structured data for this page (only for real, indexable pages)
+    const ld = [];
+    if (shouldIndex && matched) {
+      const parts = path.split('/').filter(Boolean);
+      if (locPage) {
+        ld.push(crumbs([['Home', '/'], [locPage.h1 || title.split(' \u2014 ')[0], path]]));
+        if (Array.isArray(locPage.faqs) && locPage.faqs.length) {
+          ld.push({ '@context': 'https://schema.org', '@type': 'FAQPage',
+            mainEntity: locPage.faqs.map(([q, a]) => ({ '@type': 'Question', name: q, acceptedAnswer: { '@type': 'Answer', text: a } })) });
+        }
+      } else if (parts[0] === 'products' && parts.length === 3 && curProd && curProd.id === parts[2] && !curProd.disabled) {
+        const cat = (cats || []).find(c => c.id === curProd.cat);
+        ld.push(crumbs([['Home', '/'], ['Products', '/products'], [cat?.l || 'Category', '/products/' + curProd.cat], [curProd.name, path]]));
+        ld.push(productLd(curProd, canonical, desc));
+      } else if (parts[0] === 'products' && parts.length === 2) {
+        const cat = (cats || []).find(c => c.id === parts[1]);
+        ld.push(crumbs([['Home', '/'], ['Products', '/products'], [cat?.l || title.split(' \u2014 ')[0], path]]));
+      } else if ((parts[0] === 'blog' || parts[0] === 'p') && parts.length === 2) {
+        const page = (pages || []).find(pg => pg.slug === parts[1]);
+        if (page) {
+          const ts = /^cp-(\d{13})$/.exec(page.id || '');
+          const when = ts ? new Date(Number(ts[1])).toISOString() : null;
+          ld.push(crumbs([['Home', '/'], ['Blog', '/blog'], [page.title, path]]));
+          ld.push({ '@context': 'https://schema.org', '@type': 'BlogPosting', '@id': canonical + '#article',
+            headline: String(page.title).slice(0, 110), description: desc, mainEntityOfPage: canonical,
+            ...(when ? { datePublished: when, dateModified: when } : {}),
+            image: [DOMAIN + '/og-image.jpg'],
+            author: { '@type': 'Organization', name: 'Nexa Customs Inc.', url: DOMAIN },
+            publisher: { '@type': 'Organization', name: 'Nexa Customs Inc.', url: DOMAIN, logo: { '@type': 'ImageObject', url: DOMAIN + '/logo.png' } } });
+        }
+      } else if (path !== '/' && TITLES[path]) {
+        ld.push(crumbs([['Home', '/'], [title.split(' \u2014 ')[0], path]]));
+      }
+    }
+    setLd(ld);
+
     // Meta + OG + Twitter
     const set = (sel, tag, initAttrs, attr, val) => {
       ensureTag(sel, tag, initAttrs).setAttribute(attr, val);
@@ -194,5 +270,5 @@ export function usePageSEO() {
     set('meta[name="twitter:title"]',      'meta', { name:'twitter:title' },       'content', title);
     set('meta[name="twitter:description"]','meta', { name:'twitter:description' }, 'content', desc);
 
-  }, [location.pathname, curProd?.id, curProd?.disabled, pages, seo, cats]);
+  }, [location.pathname, curProd?.id, curProd?.disabled, curProd?.pricing, pages, seo, cats]);
 }

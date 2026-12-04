@@ -6559,12 +6559,12 @@ export const DEFAULT_STORE = {
   email: 'info@nexacustoms.ca',
   address: '6033 Shawson Dr, Unit 40',
   city: 'Mississauga, ON L5T 1H8',
-  hours: 'Mon–Fri: 10:00 AM – 8:00 PM\nSat: By Appointment\nSun: Closed',
+  hours: 'Mon–Fri: 10:00 AM – 8:00 PM\nSat–Sun: Closed',
   social_ig: 'https://instagram.com/nexacustoms',
   social_fb: 'https://facebook.com/nexacustoms',
   social_wa: '14379979921',
   google_review_url: '',
-  google_rating: '4.9',
+  google_rating: '5.0',
   google_review_count: '',
   testimonials: [
     { t: "Nexa Customs printed 500 business cards overnight. Quality was incredible — clients constantly compliment them.", a: "Sarah M.", co: "Bloom Real Estate", i: "S" },
@@ -6572,7 +6572,7 @@ export const DEFAULT_STORE = {
     { t: "Our vehicle wrap turned so many heads. Professional from design to installation.", a: "Priya R.", co: "Priya's Catering", i: "P" },
     { t: "Ordered 5,000 flyers for a campaign — on time, vibrant colours, unbeatable pricing.", a: "Lisa T.", co: "Marketing Director", i: "L" },
   ],
-  footer_copy: '© 2025 Nexa Customs Inc. All rights reserved.',
+  footer_copy: '© 2026 Nexa Customs Inc. All rights reserved.',
   favicon: '🖨',
 };
 

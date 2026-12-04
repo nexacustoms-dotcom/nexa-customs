@@ -1568,7 +1568,7 @@ export function ContactPage() {
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14, marginBottom: 24 }} className="ct-grid">
         {[
-          { ico: ICONS.phone(28), t: 'Call Us', val: store.phone, href: `tel:+${store.phone_raw}`, sub: store.contact_call_sub ?? 'Mon–Fri 10AM–8PM · Sat By Appt' },
+          { ico: ICONS.phone(28), t: 'Call Us', val: store.phone, href: `tel:+${store.phone_raw}`, sub: store.contact_call_sub ?? 'Mon–Fri 10AM–8PM · Closed weekends' },
           { ico: ICONS.mail(28), t: 'Email Us', val: store.email, href: `mailto:${store.email}`, sub: store.contact_email_sub ?? 'Response within 1 business day' },
           { ico: ICONS.pin(28), t: 'Visit Us', val: `${store.address}\n${store.city}`, href: null, sub: store.contact_visit_sub || null },
           { ico: ICONS.chat(28), t: 'WhatsApp', val: store.phone, href: `https://wa.me/${store.phone_raw}`, sub: store.contact_wa_sub ?? 'Send photos of your project' },
