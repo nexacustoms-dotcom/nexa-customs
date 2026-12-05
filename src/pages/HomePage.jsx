@@ -119,7 +119,7 @@ export default function HomePage() {
             <button className="btn btn-ghost" style={{ fontSize: 12 }} onClick={() => navigate('/products')}>View All →</button>
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 14 }} className="cat-grid">
-            {cats.slice(0, 12).map(c => (
+            {cats.filter(c => !c.hidden && prods.some(p => p.cat === c.id && !p.disabled)).slice(0, 12).map(c => (
               <div key={c.id} onClick={() => navigate(`/products/${c.id}`)}
                 style={{ background: 'var(--sf)', border: '1px solid var(--bd)', borderRadius: 'var(--rl)', overflow: 'hidden', display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', gap: 0, transition: 'all .2s', cursor: 'pointer' }}
                 onMouseEnter={e => { e.currentTarget.style.borderColor = 'var(--o)'; e.currentTarget.style.transform = 'translateY(-3px)'; }}

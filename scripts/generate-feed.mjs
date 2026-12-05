@@ -74,7 +74,7 @@ for (const prod of prods) {
 
   // Same "from" price the website shows on the product card (first quantity tier)
   const lowestPrice = fromPrice(prod);
-  const lowestQty   = prod.pricing[0].q;
+  const lowestQty   = prod.pricing?.[0]?.q ?? 1;
   const descClean   = (merged.desc || "").replace(/\\"/g, '"').replace(/\\/g, "");
   const gcat        = CAT_MAP[prod.cat] || "Business Supplies > Office Stationery";
   const catName     = CAT_NAMES[prod.cat] || prod.cat.replace(/-/g," ");

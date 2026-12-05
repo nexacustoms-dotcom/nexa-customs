@@ -248,12 +248,16 @@ async function main() {
       const page = await browser.newPage();
       try {
         await page.goto(BASE_URL + route, { waitUntil: 'networkidle0', timeout: 30000 });
+        // Wait until the site says live Admin data (store details, prices, hidden products) has been applied
+        await page.waitForSelector('html[data-nxt-ready]', { timeout: 15000 }).catch(() => {});
+        await new Promise(r => setTimeout(r, 350));          // let React finish drawing with that data
         // Give the Supabase override fetch a moment even if networkidle0 fired early
         await page.waitForFunction(
           () => document.querySelector('h1, h2') && document.body.innerText.trim().length > 80,
           { timeout: 8000 }
         ).catch(() => {}); // best-effort — still write whatever rendered
         let html = await page.content();
+        html = html.replace(' data-nxt-ready="1"', '');
         if (disabledRoutes.has(route)) html = forceNoindex(html);     // hidden product: never indexable
 
         const outDir = route === '/' ? DIST : join(DIST, route.slice(1));

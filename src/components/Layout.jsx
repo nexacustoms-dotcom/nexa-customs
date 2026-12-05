@@ -129,7 +129,8 @@ const QUICK_LINKS = [
 ];
 
 export function Footer() {
-  const { store, cats } = useApp();
+  const { store, cats: allCats, prods } = useApp();
+  const cats = allCats.filter(c => !c.hidden && (prods || []).some(p => p.cat === c.id && !p.disabled));   // hide empty and Admin-hidden categories
   const navigate = useNavigate();
   function go(p) {
     const map = { home:'/', products:'/products', blog:'/blog', cart:'/cart', checkout:'/checkout', quote:'/quote', contact:'/contact', admin:'/admin', faq:'/faq', shipping:'/shipping', returns:'/returns', terms:'/terms', turnaround:'/turnaround', about:'/about', 'order-status':'/order-status', 'privacy':'/privacy' };

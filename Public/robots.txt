@@ -10,7 +10,6 @@ Disallow: /cart
 Disallow: /checkout
 Disallow: /proof
 Disallow: /order-confirmed
-Disallow: /order-status
 Disallow: /admin
 Allow: /
 
@@ -57,7 +56,6 @@ Disallow: /cart
 Disallow: /checkout
 Disallow: /proof
 Disallow: /order-confirmed
-Disallow: /order-status
 Disallow: /admin
 Allow: /
 

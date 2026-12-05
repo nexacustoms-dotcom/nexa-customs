@@ -1,12 +1,13 @@
 import { useApp, imgUrl } from '../context/AppContext';
 import { CAT_BG } from '../data/products';
 import ICONS from './Icons';
+import { startingPrice } from '../lib/productPricing';
 
 export default function ProductCard({ prod, onOpen }) {
   const { cats } = useApp();
   const cat = cats.find(c => c.id === prod.cat);
   const firstImg = prod.imgs?.find(x => x?.length) || prod.img || '';
-  const fromPrice = prod.pricing?.[0]?.p || 0;
+  const fromPrice = startingPrice(prod);      // same price the product page shows when it opens
 
   return (
     <div className="card" onClick={onOpen} style={{ cursor: 'pointer', display: 'flex', flexDirection: 'column' }}>
@@ -26,7 +27,9 @@ export default function ProductCard({ prod, onOpen }) {
         <div style={{ fontWeight: 700, fontSize: 13, marginBottom: 4, lineHeight: 1.35 }}>{prod.name}</div>
         {prod.desc && <div style={{ fontSize: 11, color: 'var(--mu)', lineHeight: 1.5, marginBottom: 6, display:'-webkit-box', WebkitLineClamp:2, WebkitBoxOrient:'vertical', overflow:'hidden', flex:1 }}>{prod.desc}</div>}
         <div style={{ fontSize: 12, color: 'var(--mu)', marginBottom: 11 }}>
-          from <strong style={{ color: 'var(--o)', fontSize: 15 }}>${fromPrice.toFixed(2)}</strong>
+          {fromPrice > 0
+            ? <>from <strong style={{ color: 'var(--o)', fontSize: 15 }}>${fromPrice.toFixed(2)}</strong></>
+            : <strong style={{ color: 'var(--o)', fontSize: 14 }}>Custom quote</strong>}
         </div>
         <div style={{ background: 'var(--o)', color: '#000', borderRadius: 7, padding: '9px 12px', fontSize: 12, fontWeight: 700, textAlign: 'center', transition: 'background .18s' }}
           onMouseEnter={e => e.currentTarget.style.background = 'var(--od)'}

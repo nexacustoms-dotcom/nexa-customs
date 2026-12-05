@@ -236,10 +236,13 @@ function ProductsTab() {
   const [editing, setEditing] = useState(null);
   const [search, setSearch] = useState('');
   const [filterCat, setFilterCat] = useState('all');
+  const [filterStatus, setFilterStatus] = useState('all');     // all | active | disabled
+  const disabledCount = prods.filter(p => p.disabled).length;
 
   const filtered = prods.filter(p =>
     (filterCat === 'all' || p.cat === filterCat) &&
-    (!search.trim() || p.name.toLowerCase().includes(search.toLowerCase()))
+    (filterStatus === 'all' || (filterStatus === 'disabled' ? !!p.disabled : !p.disabled)) &&
+    (!search.trim() || String(p.name || '').toLowerCase().includes(search.toLowerCase()))
   );
 
   function saveEdit(updated) {
@@ -304,6 +307,11 @@ function ProductsTab() {
           <select className="finp" style={{ width: 170, fontSize: 12, padding: '8px 10px' }} value={filterCat} onChange={e => setFilterCat(e.target.value)}>
             <option value="all">All Categories</option>
             {cats.map(c => <option key={c.id} value={c.id}>{c.l}</option>)}
+          </select>
+          <select className="finp" style={{ width: 170, fontSize: 12, padding: '8px 10px' }} value={filterStatus} onChange={e => setFilterStatus(e.target.value)}>
+            <option value="all">All statuses</option>
+            <option value="active">Showing on website ({prods.length - disabledCount})</option>
+            <option value="disabled">Hidden from website ({disabledCount})</option>
           </select>
           <input className="finp" style={{ width: 200, fontSize: 12 }} placeholder="Search products…" value={search} onChange={e => setSearch(e.target.value)} />
           <button className="abtn abtn-add" style={{ fontSize: 13, padding: '8px 16px', fontWeight: 700, whiteSpace: 'nowrap' }} onClick={startNewProduct}>

@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
+import { priceRange } from '../lib/productPricing';
 import { useApp } from '../context/AppContext';
 import { getLocationPageMeta } from '../pages/LocationServicePage';
 
@@ -73,12 +74,36 @@ const CAT_DESCS = {
   'posters-canvas':   'Poster & canvas printing in GTA. Large format, photo prints, art reproductions, canvas wraps. Ships Canada-wide. Rush available.',
 };
 
-// Keep descriptions at or under 160 characters (what Bing and Google show in full)
+// Keep descriptions at or under 160 characters (what Bing and Google show in full).
+// Cut at the end of a sentence when possible, otherwise at a whole word, never in the middle of a word.
 function clampDesc(d) {
   const t = String(d || '').replace(/\s+/g, ' ').trim();
   if (t.length <= 160) return t;
+  const head = t.slice(0, 160);
+  const stop = Math.max(head.lastIndexOf('. '), head.lastIndexOf('! '), head.lastIndexOf('? '));
+  if (stop >= 90) return head.slice(0, stop + 1);
   const cut = t.slice(0, 157);
-  return cut.slice(0, cut.lastIndexOf(' ') > 100 ? cut.lastIndexOf(' ') : 157).replace(/[,;:\u2014-]+$/, '') + '...';
+  const sp = cut.lastIndexOf(' ');
+  return cut.slice(0, sp > 100 ? sp : 157).replace(/[,;:\u2014-]+$/, '') + '...';
+}
+
+// Product description for Google: whole sentences from the product text, then the shop's selling points.
+function productDescription(p) {
+  const base = String(p.desc || '').replace(/<[^>]*>/g, ' ').replace(/[*_`#>]+/g, ' ').replace(/\s+/g, ' ').trim();
+  const tail = ' Free proof, same-day pickup in Mississauga or ships Canada-wide.';
+  if (!base) return `${p.name} \u2014 custom printing in Mississauga & the GTA. Free proof, same-day pickup or ships Canada-wide. Call (437) 997-9921.`;
+  if ((base + tail).length <= 160) return base + tail;
+  const room = 160 - tail.length;
+  let out = '';
+  for (const s of (base.match(/[^.!?]+[.!?]+(\s|$)/g) || [])) { if ((out + s).trim().length <= room) out += s; else break; }
+  if (!out.trim()) {
+    const cut = base.slice(0, room - 1);
+    // prefer ending at a natural break (dash, comma, semicolon) over stopping mid-phrase
+    const brk = Math.max(cut.lastIndexOf(' \u2014 '), cut.lastIndexOf(' - '), cut.lastIndexOf(', '), cut.lastIndexOf('; '));
+    const end = brk >= 40 ? brk : (cut.lastIndexOf(' ') > 40 ? cut.lastIndexOf(' ') : room - 1);
+    out = cut.slice(0, end).replace(/[,;:\u2014-]+$/, '').trim() + '.';
+  }
+  return out.trim() + tail;
 }
 
 // Structured data (JSON-LD) for search engines and AI answer engines.
@@ -89,16 +114,15 @@ function crumbs(list) {
     itemListElement: list.map(([name, url], i) => ({ '@type': 'ListItem', position: i + 1, name, item: abs(url) })) };
 }
 function productLd(p, canonical, desc) {
-  const tiers = (p.pricing || []).map(t => Number(t.p) || 0).filter(n => n > 0);
-  if (!tiers.length || !p.name) return null;          // never publish a product without a real price
-  const first = Number(p.pricing[0].p) || tiers[0];   // same "from" price the shop and Google feed show
+  const { low, high } = priceRange(p);          // the price the product page shows (default options), up to the largest quantity
+  if (!(low > 0) || !p.name) return null;          // never publish a product without a real price
   const imgs = (p.imgs || []).filter(Boolean).slice(0, 4).map(abs);
   return { '@context': 'https://schema.org', '@type': 'Product', '@id': canonical + '#product',
     name: p.name, description: String(p.desc || desc || '').slice(0, 500), sku: p.id, url: canonical,
     ...(imgs.length ? { image: imgs } : {}),
     brand: { '@type': 'Brand', name: 'Nexa Customs' },
-    offers: { '@type': 'AggregateOffer', priceCurrency: 'CAD', lowPrice: first.toFixed(2), highPrice: Math.max(...tiers).toFixed(2),
-      offerCount: tiers.length, availability: 'https://schema.org/InStock', url: canonical, seller: { '@id': DOMAIN } } };
+    offers: { '@type': 'AggregateOffer', priceCurrency: 'CAD', lowPrice: low.toFixed(2), highPrice: high.toFixed(2),
+      offerCount: Math.max((p.pricing || []).length, 1), availability: 'https://schema.org/InStock', url: canonical, seller: { '@id': DOMAIN } } };
 }
 function setLd(blocks) {
   document.querySelectorAll('script[data-seo-ld]').forEach(n => n.remove());
@@ -125,11 +149,8 @@ function ensureTag(selector, tag, attrs) {
 function productDefaults(p) {
   const long = `${p.name} \u2014 Nexa Customs \u2014 GTA Print Shop`;
   const title = long.length > 60 ? `${p.name} \u2014 Nexa Customs` : long;   // keep titles under ~60 characters
-  // Product desc: keep under 158 chars. Never fall back to the homepage description (duplicate meta descriptions).
-  const rawDesc = p.desc
-    ? `${p.desc} Free proof, same-day pickup in Mississauga GTA or ships Canada-wide.`
-    : `${p.name} \u2014 custom printing in Mississauga & the GTA. Free proof, same-day pickup or ships Canada-wide. Call (437) 997-9921.`;
-  return { title, description: rawDesc.length > 158 ? rawDesc.slice(0, 155) + '...' : rawDesc };
+  // Never fall back to the homepage description (duplicate meta descriptions).
+  return { title, description: productDescription(p) };
 }
 
 // Used by Admin → SEO to show what each page uses today.
@@ -142,7 +163,7 @@ export function defaultSeo(kind, key, prod) {
 
 export function usePageSEO() {
   const location = useLocation();
-  const { curProd, pages, cats, seo } = useApp();
+  const { curProd, pages, cats, seo, prods } = useApp();
 
   useEffect(() => {
     const rawPath = location.pathname;
@@ -221,6 +242,11 @@ export function usePageSEO() {
     const robotsEl = ensureTag('meta[name="robots"]', 'meta', { name: 'robots' });
     robotsEl.setAttribute('content', shouldIndex ? 'index, follow' : 'noindex, nofollow');
 
+    // "Browse 80+ products" must match what customers can actually see
+    if (path === '/products' && /\b80\+/.test(desc)) {
+      const shown = (prods || []).filter(x => !x.disabled && priceRange(x).low > 0).length;
+      desc = desc.replace(/\b80\+/, `${Math.max(10, Math.floor(shown / 10) * 10)}+`);
+    }
     desc = clampDesc(desc);
 
     // Structured data for this page (only for real, indexable pages)
@@ -264,11 +290,15 @@ export function usePageSEO() {
       ensureTag(sel, tag, initAttrs).setAttribute(attr, val);
     };
     set('meta[name="description"]',        'meta', { name:'description' },         'content', desc);
+    const ogType = path === '/' ? 'business.business'
+      : (curProd && path.split('/').length === 4 && path.startsWith('/products/') && curProd.id === path.split('/')[3]) ? 'product'
+      : (path.startsWith('/blog/') || path.startsWith('/p/')) ? 'article' : 'website';
+    set('meta[property="og:type"]',        'meta', { property:'og:type' },         'content', ogType);
     set('meta[property="og:title"]',       'meta', { property:'og:title' },        'content', title);
     set('meta[property="og:description"]', 'meta', { property:'og:description' },  'content', desc);
     set('meta[property="og:url"]',         'meta', { property:'og:url' },          'content', canonical);
     set('meta[name="twitter:title"]',      'meta', { name:'twitter:title' },       'content', title);
     set('meta[name="twitter:description"]','meta', { name:'twitter:description' }, 'content', desc);
 
-  }, [location.pathname, curProd?.id, curProd?.disabled, curProd?.pricing, pages, seo, cats]);
+  }, [location.pathname, curProd?.id, curProd?.disabled, curProd?.pricing, pages, seo, cats, prods?.length]);
 }

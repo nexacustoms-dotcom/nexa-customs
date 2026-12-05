@@ -1,4 +1,6 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { calcPriceCore, cleanProduct } from '../lib/productPricing';
+import { cleanOverrideList, cleanPages, cleanCart } from '../lib/safeData';
 import { DEFAULT_CATS, DEFAULT_PRODS, DEFAULT_STORE, DEFAULT_PRICING } from '../data/products';
 import { hasSession, authHeaders } from '../lib/adminSession';
 import { mergeNotify } from '../lib/emailBuilder';
@@ -98,8 +100,9 @@ function applyFavicon(url) {
   link.href = url;
 }
 
-function mergeOverrides(prods, overrides) {
-  if (!overrides?.length) return prods;
+function mergeOverrides(prods, overridesIn) {
+  const overrides = cleanOverrideList(overridesIn);
+  if (!overrides.length) return prods;
   const merged = prods.map(p => {
     const o = overrides.find(x => x.id === p.id);
     if (!o) return p;
@@ -139,12 +142,16 @@ function mergeOverrides(prods, overrides) {
   // Brand-new products created in Admin won't exist in the base default list —
   // append them as-is so they survive a page refresh instead of vanishing.
   const knownIds = new Set(prods.map(p => p.id));
-  const newOnes = overrides.filter(o => !knownIds.has(o.id));
-  return newOnes.length ? [...merged, ...newOnes] : merged;
+  const newOnes = overrides.filter(o => o && o.id && !knownIds.has(o.id));
+  // clean everything that came from Admin so one bad entry can never take a page down
+  const byId = Object.fromEntries(prods.map(p => [p.id, p]));
+  const cleaned = merged.map(p => (overrides.some(o => o.id === p.id) ? cleanProduct(p, byId[p.id]) : p));
+  return newOnes.length ? [...cleaned, ...newOnes.map(o => cleanProduct(o, null))] : cleaned;
 }
 
-function mergeCatOverrides(cats, overrides) {
-  if (!overrides?.length) return cats;
+function mergeCatOverrides(cats, overridesIn) {
+  const overrides = cleanOverrideList(overridesIn);
+  if (!overrides.length) return cats;
   // preserve default order unless overrides has a specific sort
   return cats.map(c => { const o = overrides.find(x => x.id === c.id); return o ? { ...c, ...o } : c; });
 }
@@ -156,8 +163,8 @@ export function AppProvider({ children }) {
   const [cats,  setCatsState]      = useState(() => mergeCatOverrides(DEFAULT_CATS, ls.get('nxt_cats_overrides', null)));
   const [prods, setProdsState]     = useState(() => mergeOverrides(DEFAULT_PRODS, ls.get('nxt_pricing', null)));
   const [pricing, setPricingState] = useState(() => ({ ...DEFAULT_PRICING, ...ls.get('nxt_pricing_cfg', {}) }));
-  const [cart,  setCart]           = useState(() => ls.get('nxt_cart', []));
-  const [pages, setPages]          = useState(() => ls.get('nxt_custom_pages', []));
+  const [cart,  setCart]           = useState(() => cleanCart(ls.get('nxt_cart', [])));
+  const [pages, setPages]          = useState(() => cleanPages(ls.get('nxt_custom_pages', [])));
   const [seo, setSeoState]         = useState(() => ls.get('nxt_seo', {}));   // Google titles/descriptions written in Admin → SEO
   const [notify, setNotifyState]   = useState(() => mergeNotify(ls.get('nxt_notify', null)));   // email wording / layout / alert settings (Admin → Notifications)
   const [builtinPages, setBuiltinPagesState] = useState(() => ({ ...DEFAULT_BUILTIN_PAGES, ...ls.get('nxt_builtin_pages', {}) }));
@@ -168,8 +175,10 @@ export function AppProvider({ children }) {
   const [dbSynced, setDbSynced] = useState(false);   // true once live product data has loaded from Supabase
 
   useEffect(() => {
+    // Tells the page builder (scripts/prerender.mjs) that live Admin data has been applied, so saved pages never contain stale defaults.
+    const markReady = () => { try { document.documentElement.setAttribute('data-nxt-ready', '1'); } catch {} };
     async function syncAll() {
-      if (!isSupaReady()) return;
+      if (!isSupaReady()) { markReady(); return; }
       setSyncing(true);
       // Fetch all 6 config rows in parallel — saves ~1s vs sequential awaits
       const [cr, catr, pr, pager, pcr, cpr, nfr, sor] = await Promise.all([
@@ -214,7 +223,7 @@ export function AppProvider({ children }) {
       // custom pages (e.g. blog posts) — falls back to whatever is in localStorage if none saved yet
       if (cpr?.length > 0 && cpr[0].data) {
         const d = typeof cpr[0].data === 'string' ? JSON.parse(cpr[0].data) : cpr[0].data;
-        if (Array.isArray(d)) { ls.set('nxt_custom_pages', d); setPages(d); }
+        if (Array.isArray(d)) { const ok = cleanPages(d); ls.set('nxt_custom_pages', ok); setPages(ok); }
       }
       // notification settings (email wording / layout / alert switches)
       if (nfr?.length > 0 && nfr[0].data) {
@@ -227,8 +236,9 @@ export function AppProvider({ children }) {
       }
       if (Array.isArray(pr)) setDbSynced(true);
       setSyncing(false);
+      markReady();
     }
-    syncAll();
+    syncAll().catch(markReady);
   }, []);
 
   useEffect(() => { if (store.favicon_img) applyFavicon(store.favicon_img); }, [store.favicon_img]);
@@ -358,108 +368,7 @@ export function AppProvider({ children }) {
     else window.location.href = url;
   }, [prods]);
 
-  const calcPrice = useCallback((prod, qty, selOpts = {}) => {
-    if (!prod) return { total: 0, unit: 0, sqft: 0 };
-
-    // Helper: apply option add-ons to a base price
-    function applyOpts(base, opts, selOpts, skipKey, sqftW, sqftH, qty, pieces, perPieceMode) {
-      let total = base;
-      (opts||[]).filter(g => g.key !== skipKey).forEach(g => {
-        const o = g.opts?.find(o => o.id === selOpts?.[g.key]);
-        if (!o) return;
-        const t = o.price_type || 'multiplier';
-        const v = parseFloat(o.price_val ?? o.m ?? 1) || 0;
-        if      (t === 'multiplier') total *= v;
-        else if (t === 'percent')    total += base * (v / 100);
-        else if (t === 'fixed')      total += v;
-        else if (t === 'per_unit') {
-          // Price PER PIECE (e.g. a stake for every sign). Optional price breaks: "1:2.00, 25:1.50, 100:1.20"
-          let rate = v;
-          const brk = String(o.unit_tiers || '').split(',').map(x => x.split(':').map(n => parseFloat(n))).filter(a => a.length === 2 && a[0] > 0 && a[1] >= 0).sort((a, b) => a[0] - b[0]);
-          brk.forEach(([bq, bp]) => { if ((pieces || 1) >= bq) rate = bp; });
-          // Tiered products price the whole order, so multiply by pieces; sqft products price one piece (multiplied later)
-          total += perPieceMode ? rate : rate * (pieces || 1);
-        }
-        else if (t === 'linear_ft') {
-          // Linear footage = perimeter of the banner/sign: 2×(W+H)
-          const custW = parseFloat(selOpts?._custW) || 0;
-          const custH = parseFloat(selOpts?._custH) || 0;
-          const w = custW || sqftW || 0;
-          const h = custH || sqftH || 0;
-          const perimeter = (w > 0 && h > 0) ? 2 * (w + h) : (w || h || qty || 1);
-          total += v * perimeter;
-        }
-      });
-      return total;
-    }
-
-    if (prod.sqft?.enabled) {
-      let sqftVal = 0;
-      let sqftW = 0, sqftH = 0;
-      const selSizeId = selOpts?.size;
-      if (selSizeId === 'custom') {
-        sqftW = parseFloat(selOpts?._custW) || 0;
-        sqftH = parseFloat(selOpts?._custH) || 0;
-        sqftVal = sqftW * sqftH;
-      } else {
-        const sizeOpt = prod.opts?.find(g => g.key==='size')?.opts?.find(o => o.id===selSizeId);
-        sqftVal = sizeOpt?.sqft || 0;
-        if (sizeOpt?.w) {
-          // Explicit w/h stored in admin
-          sqftW = sizeOpt.w;
-          sqftH = sizeOpt.h || (sqftVal / sqftW);
-        } else {
-          // Parse from label e.g. "2×4 ft", "2x4", "2×4"
-          const match = (sizeOpt?.l || sizeOpt?.id || '').match(/(\d+(?:\.\d+)?)\s*[x×]\s*(\d+(?:\.\d+)?)/i);
-          if (match) {
-            sqftW = parseFloat(match[1]);
-            sqftH = parseFloat(match[2]);
-          } else {
-            sqftW = 0;
-            sqftH = 0;
-          }
-        }
-      }
-      const baseUnit = Math.max(sqftVal, prod.sqft.min||1) * (prod.sqft.rate||6.5);
-      const unitCost = applyOpts(baseUnit, prod.opts, selOpts, 'size', sqftW, sqftH, sqftW, Math.max(qty||1, 1), true);
-      const pieces = Math.max(qty||1, 1);
-      // Bulk discount: find the highest qty threshold this order qualifies for
-      const bulkTiers = [...(prod.sqft.bulk_discounts || [])].sort((a, b) => a.qty - b.qty);
-      let discountPct = 0;
-      for (const t of bulkTiers) { if (pieces >= t.qty) discountPct = t.pct; }
-      const discountedUnitCost = unitCost * (1 - discountPct / 100);
-      return { total: +(discountedUnitCost * pieces).toFixed(2), unit: +discountedUnitCost.toFixed(4), sqft: sqftVal, discountPct };
-    }
-    const sortedTiers = [...(prod.pricing || [])].sort((a, b) => a.q - b.q);
-    if (!sortedTiers.length) return { total: 0, unit: 0, sqft: 0 };
-    let tier = sortedTiers.find(t => t.q === qty);
-    let interpolatedBase = null;
-    if (!tier) {
-      // Quantity doesn't match a tier exactly — interpolate between the two nearest tiers
-      // instead of silently defaulting to the first (cheapest) tier's price.
-      const q = Math.max(sortedTiers[0].q, Math.min(qty || sortedTiers[0].q, sortedTiers[sortedTiers.length - 1].q));
-      let lo = sortedTiers[0], hi = sortedTiers[sortedTiers.length - 1];
-      for (let i = 0; i < sortedTiers.length - 1; i++) {
-        if (q >= sortedTiers[i].q && q <= sortedTiers[i + 1].q) { lo = sortedTiers[i]; hi = sortedTiers[i + 1]; break; }
-      }
-      const frac = hi.q === lo.q ? 0 : (q - lo.q) / (hi.q - lo.q);
-      interpolatedBase = lo.p + (hi.p - lo.p) * frac;
-      tier = lo;
-    }
-    const ti = sortedTiers.indexOf(tier);
-    // Check if selected size has its own direct prices
-    const sizeGroup = prod.opts?.find(g => g.key === 'size');
-    const sizeOpt = sizeGroup?.opts?.find(o => o.id === selOpts?.size);
-    const sizePrice = sizeOpt?.size_prices?.[ti];
-    if (sizePrice > 0) {
-      // Use direct size price, then apply non-size option multipliers
-      const base = sizePrice;
-      const total = +applyOpts(base, prod.opts, selOpts, 'size', 0, 0, qty, qty || 1, false).toFixed(2);
-      return { total, unit: +(total/(qty||1)).toFixed(4), sqft: 0 };
-    }
-    const total = +applyOpts(interpolatedBase ?? tier.p, prod.opts, selOpts, null, 0, 0, qty, qty || 1, false).toFixed(2);
-    return { total, unit: +(total/(qty||1)).toFixed(4), sqft: 0 };
-  }, []);
+  const calcPrice = useCallback((prod, qty, selOpts = {}) => calcPriceCore(prod, qty, selOpts), []);
 
   const cartSubtotal = cart.reduce((s, i) => s + (i.price || 0), 0);
 

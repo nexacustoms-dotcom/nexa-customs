@@ -5,6 +5,7 @@
 // Nothing secret here: the anon key is the public key already shipped inside the website.
 
 import { readFileSync } from "fs";
+import { cleanProduct, startingPrice } from "../../src/lib/productPricing.js";
 
 export const DOMAIN = "https://nexacustoms.ca";
 const FALLBACK_URL = "https://eogypbrsjfgurrobjomn.supabase.co";
@@ -60,17 +61,17 @@ export async function fetchProductOverrides() {
 // A product you created in Admin but never finished (still called "New Product" or no price).
 export function isDraft(p) {
   const name = String(p?.name || "").trim();
-  const first = Number(p?.pricing?.[0]?.p) || 0;
-  return !name || name === "New Product" || !(first > 0);
+  return !name || name === "New Product" || !(startingPrice(p) > 0);
 }
 
 // The exact list the website shows: built-in products with Admin changes applied,
 // plus products created in Admin. Same rules as mergeOverrides() in AppContext.jsx.
 export function mergeProducts(defaultProds, overrides) {
+  const byId = Object.fromEntries(defaultProds.map(p => [p.id, p]));
   const out = defaultProds.map(p => {
     const o = overrides[p.id];
     if (!o) return { ...p, disabled: !!p.disabled };
-    return {
+    return cleanProduct({
       ...p,
       pricing: o.pricing || p.pricing,
       sqft: o.sqft ? { ...p.sqft, ...o.sqft } : p.sqft,
@@ -78,13 +79,14 @@ export function mergeProducts(defaultProds, overrides) {
       name: o.name || p.name,
       desc: o.desc || p.desc,
       cat: o.cat || p.cat,
-      disabled: !!o.disabled,           // Admin wins — also lets you RE-enable a product hidden in code
-    };
+      opts: o.opts !== undefined ? o.opts : p.opts,      // option prices change what the page shows
+      disabled: !!o.disabled,                            // Admin wins — also lets you RE-enable a product hidden in code
+    }, byId[p.id]);
   });
   const known = new Set(defaultProds.map(p => p.id));
   Object.values(overrides).forEach(o => {
     if (!o?.id || known.has(o.id) || !o.cat) return;
-    out.push({ ...o, disabled: !!o.disabled, _adminCreated: true });
+    out.push({ ...cleanProduct(o, null), disabled: !!o.disabled, _adminCreated: true });
   });
   return out;
 }
@@ -92,5 +94,5 @@ export function mergeProducts(defaultProds, overrides) {
 // Products that may be shown to Google (sitemap, feeds)
 export const isPublishable = p => !p.disabled && !isDraft(p);
 
-// The price the shop shows as "from $X" on product cards (first quantity tier)
-export const fromPrice = p => Number(p?.pricing?.[0]?.p) || 0;
+// The price the product page shows when it opens (default options, smallest quantity) — also what cards show
+export const fromPrice = p => startingPrice(p);

@@ -57,7 +57,7 @@ for (const p of prods) {
   if (!imgs.length) { skippedNoImage.push(p.id); continue; }        // image_url is required and must show the product
   seen.add(p.id);
 
-  const qty = Number(p.pricing[0].q) || 0;
+  const qty = Number(p.pricing?.[0]?.q) || 1;
   const priceText = p.sqft?.enabled
     ? `Starting at $${price.toFixed(2)} CAD. Custom sizes available.`
     : `Starting at $${price.toFixed(2)} CAD for ${qty.toLocaleString("en-CA")} pieces; more quantities available.`;

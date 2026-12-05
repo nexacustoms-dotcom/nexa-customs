@@ -298,10 +298,26 @@ class ErrorBoundary extends React.Component {
             We encountered an unexpected error. Please refresh the page or contact us at{' '}
             <a href="tel:+14379979921" style={{ color: '#f97316' }}>(437) 997-9921</a> if the problem persists.
           </p>
-          <button onClick={() => window.location.reload()}
-            style={{ padding: '12px 28px', background: '#f97316', color: '#000', border: 'none', borderRadius: 9, fontWeight: 700, fontSize: 14, cursor: 'pointer' }}>
-            Refresh Page
-          </button>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', justifyContent: 'center' }}>
+            <button onClick={() => window.location.reload()}
+              style={{ padding: '12px 28px', background: '#f97316', color: '#000', border: 'none', borderRadius: 9, fontWeight: 700, fontSize: 14, cursor: 'pointer' }}>
+              Refresh Page
+            </button>
+            <button onClick={() => {
+                // Old or damaged data saved in this browser can cause errors: clear the shop's saved copies and start fresh.
+                try { ['nxt_cart','nxt_pricing','nxt_cats_overrides','nxt_custom_pages','nxt_builtin_pages','nxt_seo','nxt_store','nxt_pricing_cfg','nxt_notify'].forEach(k => localStorage.removeItem(k)); } catch {}
+                window.location.href = '/';
+              }}
+              style={{ padding: '12px 22px', background: 'transparent', color: '#f97316', border: '1px solid #f97316', borderRadius: 9, fontWeight: 700, fontSize: 14, cursor: 'pointer' }}>
+              Clear saved data &amp; go home
+            </button>
+          </div>
+          <details style={{ marginTop: 26, maxWidth: 520, fontSize: 12, color: '#777', textAlign: 'left' }}>
+            <summary style={{ cursor: 'pointer', textAlign: 'center' }}>Technical details (for support)</summary>
+            <pre style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', marginTop: 10, background: '#16161a', padding: 12, borderRadius: 8, color: '#aaa' }}>
+              {`Page: ${typeof window !== 'undefined' ? window.location.pathname : ''}\nError: ${String(this.state.error?.message || this.state.error || 'unknown').slice(0, 300)}`}
+            </pre>
+          </details>
         </div>
       );
     }
