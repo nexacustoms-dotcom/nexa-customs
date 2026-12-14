@@ -4,6 +4,7 @@ import { AppProvider, useApp } from './context/AppContext';
 import { Topbar, Navbar, Footer, Toast, FloatingButtons } from './components/Layout';
 import HomePage from './pages/HomePage';
 import ProductsPage from './pages/ProductsPage';
+import { ID_RENAMES } from './lib/productIds';
 import ProductDetailPage from './pages/ProductDetailPage';
 import ProductCard from './components/ProductCard';
 import AdminPage from './pages/AdminPage';
@@ -164,7 +165,8 @@ function CategoryPage() {
 
 // ── PRODUCT DETAIL PAGE WRAPPER ───────────────────────────────────────────────
 function ProductPageWrapper() {
-  const { productSlug } = useParams();
+  const params = useParams();
+  const { productSlug } = params;
   const { prods, setCurProd, curProd } = useApp();
   const navigate = useNavigate();
   const [waited, setWaited] = useState(false);
@@ -175,6 +177,13 @@ function ProductPageWrapper() {
   }, []);
 
   useEffect(() => {
+    // old address of a renamed product -> send the visitor to the clean address
+    const renamed = ID_RENAMES[productSlug];
+    if (renamed) {
+      const np = prods.find(p => p.id === renamed);
+      navigate(`/products/${np?.cat || params.catSlug || params.categorySlug || 'products'}/${renamed}`, { replace: true });
+      return;
+    }
     const prod = prods.find(p => p.id === productSlug);
     if (prod) {
       // also refresh when Admin settings arrive and the product turns out to be hidden

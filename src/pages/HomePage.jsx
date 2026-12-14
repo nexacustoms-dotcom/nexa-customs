@@ -4,6 +4,7 @@ import { useApp, imgUrl } from '../context/AppContext';
 import { DEFAULT_STORE } from '../data/products';
 import ProductCard from '../components/ProductCard';
 import ICONS from '../components/Icons';
+import { startingPrice } from '../lib/productPricing';
 
 export default function HomePage() {
   const { cats, prods, store: _store, showProduct } = useApp();
@@ -26,6 +27,14 @@ export default function HomePage() {
   const featured = prods.filter(p => !p.disabled && (p.badge === 'Most Popular' || p.badge === 'Best Seller')).slice(0, 8);
   const displayProds = featured.length >= 8 ? featured : [...featured, ...prods.filter(p => !p.disabled && !featured.includes(p))].slice(0, 8);
 
+  // Hero collage: real photos of three popular products (business cards, banners/signs, flyers).
+  // If fewer than two products have photos, the hero keeps its original single-column layout.
+  const hasPhoto = x => !x.disabled && startingPrice(x) > 0 && (x.imgs || []).some(Boolean);
+  const pickFrom = cat => prods.find(x => x.cat === cat && hasPhoto(x) && (x.badge === 'Most Popular' || x.badge === 'Best Seller')) || prods.find(x => x.cat === cat && hasPhoto(x));
+  let collage = ['business-cards', 'signs-banners', 'flyers-postcards'].map(pickFrom).filter(Boolean);
+  if (collage.length < 3) collage = [...collage, ...prods.filter(x => hasPhoto(x) && !collage.includes(x))].slice(0, 3);
+  const showCollage = collage.length >= 2;
+
   return (
     <div>
       {/* HERO */}
@@ -36,9 +45,10 @@ export default function HomePage() {
           <div style={{ position: 'absolute', top: -120, right: -60, width: 640, height: 640, borderRadius: '50%', background: 'radial-gradient(circle,rgba(249,115,22,.1) 0%,transparent 68%)' }} />
         </div>
         <div className="W">
-          <div style={{ marginBottom: 40, position: 'relative', zIndex: 1 }}>
+          <div className={showCollage ? 'hero-grid' : undefined} style={{ marginBottom: 40, position: 'relative', zIndex: 1 }}>
+          <div>
             <div className="badge-orange" style={{ marginBottom: 18 }}>{store.hero_badge || "Mississauga's Print Experts"}</div>
-            <h1 className="D" style={{ fontSize: 'clamp(44px,6vw,76px)', marginBottom: 20, lineHeight: 1.03, maxWidth: 780 }}>
+            <h1 className="D" style={{ fontSize: showCollage ? 'clamp(40px,4.6vw,68px)' : 'clamp(44px,6vw,76px)', marginBottom: 20, lineHeight: 1.03, maxWidth: showCollage ? 'none' : 780 }}>
               {store.hero1}<br />
               <span style={{ color: 'var(--o)' }}>{store.hero_accent}</span><br />
               {store.hero2}
@@ -59,6 +69,18 @@ export default function HomePage() {
                 </div>
               ))}
             </div>
+          </div>
+          {showCollage && (
+            <div className="hero-collage" aria-label="Popular products">
+              <div className="hero-collage-glow" />
+              {collage.map((x, i) => (
+                <button key={x.id} type="button" className={`hero-card hero-card-${i + 1}`} onClick={() => showProduct(x)} aria-label={`${x.name}, from $${startingPrice(x).toFixed(2)}`}>
+                  <img src={imgUrl((x.imgs || []).find(Boolean), 640, 70)} alt={x.name} width="640" height="480" decoding="async" loading={i === 0 ? 'eager' : 'lazy'} />
+                  <span className="hero-card-cap"><strong>{x.name}</strong><em>from ${startingPrice(x).toFixed(2)}</em></span>
+                </button>
+              ))}
+            </div>
+          )}
           </div>
 
           {/* Big full-width slide showcase */}

@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { calcPriceCore, cleanProduct } from '../lib/productPricing';
 import { cleanOverrideList, cleanPages, cleanCart } from '../lib/safeData';
+import { renameId } from '../lib/productIds';
 import { DEFAULT_CATS, DEFAULT_PRODS, DEFAULT_STORE, DEFAULT_PRICING } from '../data/products';
 import { hasSession, authHeaders } from '../lib/adminSession';
 import { mergeNotify } from '../lib/emailBuilder';
@@ -101,7 +102,7 @@ function applyFavicon(url) {
 }
 
 function mergeOverrides(prods, overridesIn) {
-  const overrides = cleanOverrideList(overridesIn);
+  const overrides = cleanOverrideList(overridesIn).map(o => (renameId(o.id) !== o.id ? { ...o, id: renameId(o.id) } : o));
   if (!overrides.length) return prods;
   const merged = prods.map(p => {
     const o = overrides.find(x => x.id === p.id);
@@ -130,6 +131,9 @@ function mergeOverrides(prods, overridesIn) {
       lbl_stocks:     o.lbl_stocks      !== undefined ? o.lbl_stocks      : p.lbl_stocks,
       lbl_ink:        o.lbl_ink         !== undefined ? o.lbl_ink         : p.lbl_ink,
       lbl_finishing:  o.lbl_finishing   !== undefined ? o.lbl_finishing   : p.lbl_finishing,
+      lbl_grid:       o.lbl_grid        !== undefined ? o.lbl_grid        : p.lbl_grid,
+      lbl_minInch:    o.lbl_minInch     !== undefined ? o.lbl_minInch     : p.lbl_minInch,
+      lbl_maxInch:    o.lbl_maxInch     !== undefined ? o.lbl_maxInch     : p.lbl_maxInch,
       // Specs & extended description
       specs:          o.specs           !== undefined ? o.specs           : p.specs,
       long_desc:      o.long_desc       !== undefined ? o.long_desc       : p.long_desc,
@@ -163,7 +167,7 @@ export function AppProvider({ children }) {
   const [cats,  setCatsState]      = useState(() => mergeCatOverrides(DEFAULT_CATS, ls.get('nxt_cats_overrides', null)));
   const [prods, setProdsState]     = useState(() => mergeOverrides(DEFAULT_PRODS, ls.get('nxt_pricing', null)));
   const [pricing, setPricingState] = useState(() => ({ ...DEFAULT_PRICING, ...ls.get('nxt_pricing_cfg', {}) }));
-  const [cart,  setCart]           = useState(() => cleanCart(ls.get('nxt_cart', [])));
+  const [cart,  setCart]           = useState(() => cleanCart(ls.get('nxt_cart', [])).map(i => (i.id ? { ...i, id: renameId(i.id) } : i)));
   const [pages, setPages]          = useState(() => cleanPages(ls.get('nxt_custom_pages', [])));
   const [seo, setSeoState]         = useState(() => ls.get('nxt_seo', {}));   // Google titles/descriptions written in Admin → SEO
   const [notify, setNotifyState]   = useState(() => mergeNotify(ls.get('nxt_notify', null)));   // email wording / layout / alert settings (Admin → Notifications)
@@ -314,6 +318,9 @@ export function AppProvider({ children }) {
         lbl_stocks:         p.lbl_stocks,
         lbl_ink:            p.lbl_ink,
         lbl_finishing:      p.lbl_finishing,
+        lbl_grid:           p.lbl_grid || {},
+        lbl_minInch:        p.lbl_minInch || 0,      // these two were typed in Admin but never saved before
+        lbl_maxInch:        p.lbl_maxInch || 0,
         // Shipping
         pickupOnly:            p.pickupOnly || false,
         shipSurcharge:         p.shipSurcharge || 0,

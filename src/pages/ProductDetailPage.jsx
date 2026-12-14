@@ -8,8 +8,25 @@ import { CAT_BG } from '../data/products';
 import { getLocationPageSlugs, getLocationPageMeta } from './LocationServicePage';
 import LabelConfigurator from './LabelConfigurator';
 
+// Picks which page to show. Each kind of page is its own component so React always sees the same
+// internal hooks for a given component (switching between a normal product and a label product inside
+// ONE component used to cause "React error #300" and the "Something went wrong" screen).
 export default function ProductDetailPage() {
-  const { curProd, cats, prods, pages, addToCart, calcPrice, showToast, store, pricing } = useApp();
+  const { curProd } = useApp();
+  const navigate = useNavigate();
+  if (!curProd) return (
+    <div style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 14, textAlign: 'center', padding: 40 }}>
+      <div style={{ display: 'flex', justifyContent: 'center', color: 'var(--mu)' }}>{ICONS.printer(48)}</div>
+      <div style={{ color: 'var(--mu)' }}>No product selected.</div>
+      <button className="btn btn-primary" onClick={() => navigate('/products')}>Browse Products</button>
+    </div>
+  );
+  if (curProd.label_configurator) return <LabelConfigurator key={curProd.id} prod={curProd} />;
+  return <StandardProductPage key={curProd.id} prod={curProd} />;
+}
+
+function StandardProductPage({ prod }) {
+  const { cats, prods, pages, addToCart, calcPrice, showToast, store, pricing } = useApp();
   const navigate = useNavigate();
   const [selOpts, setSelOpts] = useState({});
   const [selQty, setSelQty] = useState(null);
@@ -20,7 +37,6 @@ export default function ProductDetailPage() {
   const [activeTab, setActiveTab] = useState('overview');
   const [customQtyMode, setCustomQtyMode] = useState(false);
 
-  const prod = curProd;
 
   useEffect(() => {
     if (!prod) return;
@@ -44,16 +60,6 @@ export default function ProductDetailPage() {
       setTurnaround('standard');
     }
   }, [prod?.id]);
-
-  if (!prod) return (
-    <div style={{ minHeight: '60vh', display: 'flex', alignItems: 'center', justifyContent: 'center', flexDirection: 'column', gap: 14, textAlign: 'center', padding: 40 }}>
-      <div style={{ display: 'flex', justifyContent: 'center', color: 'var(--mu)' }}>{ICONS.printer(48)}</div>
-      <div style={{ color: 'var(--mu)' }}>No product selected.</div>
-      <button className="btn btn-primary" onClick={() => navigate('/products')}>Browse Products</button>
-    </div>
-  );
-
-  if (prod.label_configurator) return <LabelConfigurator prod={prod} />;
 
   const cat = cats.find(c => c.id === prod.cat);
   const imgs = prod.imgs?.filter(x => x?.length) || [];

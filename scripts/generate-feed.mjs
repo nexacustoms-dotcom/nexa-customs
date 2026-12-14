@@ -3,6 +3,7 @@
 //   node scripts/generate-feed.mjs
 
 import { writeFileSync } from "fs";
+import { prepareFeedImages } from "./lib/feed-images.mjs";
 import { DOMAIN, loadDefaults, fetchProductOverrides, fetchConfig, mergeProducts, isPublishable, fromPrice } from "./lib/live-data.mjs";
 
 const GLOBAL_FALLBACK = 'https://eogypbrsjfgurrobjomn.supabase.co/storage/v1/object/public/nexa-media/branding/1781759339502-jf75i43zsws.png';
@@ -68,6 +69,11 @@ const prods = mergeProducts(defaultProds, overrides);
 const items = [];
 let withImg = 0, withFallback = 0;
 
+// JPEG/PNG images are used as they are; WebP/AVIF photos are converted to JPEG (Google does not accept AVIF)
+const feedImages = await prepareFeedImages(prods
+  .filter(p => !EXCLUDED.has(p.id) && isPublishable(p) && p.imgs?.some(x => x?.length))
+  .map(p => ({ id: p.id, src: p.imgs.find(x => x?.length) })));
+
 for (const prod of prods) {
   if (EXCLUDED.has(prod.id) || !isPublishable(prod)) continue;   // hidden in Admin, or unfinished
   const merged = prod;
@@ -85,7 +91,7 @@ for (const prod of prods) {
   const imgs = (merged.imgs || []).filter(x => x?.length);
   let imageUrl = GLOBAL_FALLBACK;
   if (imgs.length > 0) {
-    imageUrl = cleanImgUrl(imgs[0]);
+    imageUrl = feedImages.get(prod.id) || cleanImgUrl(imgs[0]);
     withImg++;
   } else {
     withFallback++;
@@ -93,7 +99,7 @@ for (const prod of prods) {
 
   const desc = merged.sqft?.enabled
     ? `${descClean} Starting at $${lowestPrice.toFixed(2)}. Custom sizes available. Full colour CMYK. Free digital proof. Serving Toronto, Mississauga, Brampton, Oakville, Burlington, GTA. Ships Canada-wide. Call (437) 997-9921.`
-    : `${descClean} Starting at $${lowestPrice.toFixed(2)} for ${lowestQty.toLocaleString()} pieces. More qty options on our website. Full colour CMYK. Free digital proof. Serving Toronto, Mississauga, Brampton, Oakville, Burlington, GTA. Ships Canada-wide. Call (437) 997-9921.`;
+    : `${descClean} Starting at $${lowestPrice.toFixed(2)} for ${lowestQty === 1 ? '1 piece' : lowestQty.toLocaleString() + ' pieces'}. More qty options on our website. Full colour CMYK. Free digital proof. Serving Toronto, Mississauga, Brampton, Oakville, Burlington, GTA. Ships Canada-wide. Call (437) 997-9921.`;
 
   items.push(`    <item>
       <g:id>nexa-${esc(prod.id)}</g:id>

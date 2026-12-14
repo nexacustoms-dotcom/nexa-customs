@@ -6,6 +6,7 @@
 
 import { readFileSync } from "fs";
 import { cleanProduct, startingPrice } from "../../src/lib/productPricing.js";
+import { renameId } from "../../src/lib/productIds.js";
 
 export const DOMAIN = "https://nexacustoms.ca";
 const FALLBACK_URL = "https://eogypbrsjfgurrobjomn.supabase.co";
@@ -54,7 +55,7 @@ export async function fetchProductOverrides() {
   const data = await fetchConfig("products");
   const list = Array.isArray(data) ? data : Object.values(data || {});
   const map = {};
-  list.forEach(p => { if (p?.id) map[p.id] = p; });
+  list.forEach(p => { if (p?.id) map[renameId(p.id)] = { ...p, id: renameId(p.id) }; });   // temporary ids -> clean addresses
   return map;
 }
 
@@ -80,6 +81,10 @@ export function mergeProducts(defaultProds, overrides) {
       desc: o.desc || p.desc,
       cat: o.cat || p.cat,
       opts: o.opts !== undefined ? o.opts : p.opts,      // option prices change what the page shows
+      // label & sticker pricing (size × quantity grid) and their size lists
+      label_configurator: o.label_configurator !== undefined ? o.label_configurator : p.label_configurator,
+      lbl_sizes: o.lbl_sizes !== undefined ? o.lbl_sizes : p.lbl_sizes,
+      lbl_grid: o.lbl_grid !== undefined ? o.lbl_grid : p.lbl_grid,
       disabled: !!o.disabled,                            // Admin wins — also lets you RE-enable a product hidden in code
     }, byId[p.id]);
   });

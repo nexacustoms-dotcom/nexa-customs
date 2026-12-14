@@ -11,6 +11,7 @@
 // from Admin). If Supabase cannot be reached the existing file is left untouched.
 
 import { writeFileSync } from "fs";
+import { prepareFeedImages } from "./lib/feed-images.mjs";
 import { DOMAIN, loadDefaults, fetchProductOverrides, mergeProducts, isPublishable, fromPrice } from "./lib/live-data.mjs";
 
 const OUT = "Public/chatgpt-product-feed.csv";
@@ -47,20 +48,29 @@ const COLUMNS = ["item_id", "title", "description", "url", "brand", "seller_name
   "target_countries", "store_country", "is_eligible_search", "is_eligible_checkout", "condition", "product_category",
   "additional_image_urls", "seller_url", "return_policy"];
 
+// Convert WebP/AVIF photos to JPEG (OpenAI asks for JPEG or PNG); JPEG/PNG are kept as they are.
+const wanted = [];
+for (const p of prods) {
+  if (!isPublishable(p)) continue;
+  (p.imgs || []).filter(x => x && x.length).slice(0, 6).forEach((src, n) => wanted.push({ id: n === 0 ? p.id : `${p.id}-${n + 1}`, src }));
+}
+const feedImages = await prepareFeedImages(wanted);
+
 const rows = [];
 const skippedNoImage = [];
 const seen = new Set();
 for (const p of prods) {
   if (!isPublishable(p) || seen.has(p.id)) continue;
   const price = fromPrice(p);
-  const imgs = (p.imgs || []).filter(x => x && x.length).map(rawImg);
+  const imgs = (p.imgs || []).filter(x => x && x.length).slice(0, 6)
+    .map((src, n) => feedImages.get(n === 0 ? p.id : `${p.id}-${n + 1}`) || rawImg(src));
   if (!imgs.length) { skippedNoImage.push(p.id); continue; }        // image_url is required and must show the product
   seen.add(p.id);
 
   const qty = Number(p.pricing?.[0]?.q) || 1;
   const priceText = p.sqft?.enabled
     ? `Starting at $${price.toFixed(2)} CAD. Custom sizes available.`
-    : `Starting at $${price.toFixed(2)} CAD for ${qty.toLocaleString("en-CA")} pieces; more quantities available.`;
+    : `Starting at $${price.toFixed(2)} CAD for ${qty === 1 ? "1 piece" : qty.toLocaleString("en-CA") + " pieces"}; more quantities available.`;
   const description = `${plain(p.desc)} ${priceText} Full colour printing with a free digital proof. Same-day pickup in Mississauga, shipping across Canada.`
     .replace(/\s+/g, " ").trim().slice(0, 5000);
   let title = plain(p.name).slice(0, 150);

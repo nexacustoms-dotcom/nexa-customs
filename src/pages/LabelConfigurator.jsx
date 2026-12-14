@@ -2,40 +2,24 @@ import { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useApp, imgUrl } from '../context/AppContext';
 import ICONS from '../components/Icons';
+import { parseLabelSize, labelPrice, LABEL_DEFAULT_SIZES } from '../lib/productPricing';
 
 // ─── PRICING ENGINE ──────────────────────────────────────────────────────────
-// Price scales by √(L×B) — larger labels cost more but not linearly
-function areaFactor(w, h) {
-  const area = parseFloat(w) * parseFloat(h);
-  if (!area || area <= 0) return 1;
-  return Math.max(1, Math.sqrt(area));
-}
-
+// Prices come from the size × quantity grid set in Admin; empty cells and custom sizes use the formula
+// (tier price × √(width × height)). The maths lives in src/lib/productPricing.js so cards and feeds agree.
 function parseSize(s) {
-  if (!s || s.includes('Custom')) return { w: 1, h: 1 };
-  const parts = s.replace(/"/g, '').split(/[×x]/i).map(p => parseFloat(p.trim()));
-  if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1])) return { w: parts[0], h: parts[1] };
-  return { w: 1, h: 1 };
+  const { w, h } = parseLabelSize(s);
+  return { w, h };
 }
 
-// Compute price from prod.pricing tiers × area factor
 function computePrice(w, h, qty, prod) {
-  const table = prod.pricing;
-  if (!table?.length) return null;
-  const row = table.find(r => r.q === qty) || table[0];
-  if (!row) return null;
-  const factor = areaFactor(w, h);
-  const base = +(row.p * factor).toFixed(2);
-  const perUnit = +(base / qty).toFixed(4);
-  const base100 = +(table[0].p * factor).toFixed(2);
-  const save = qty === table[0].q ? null : Math.round((1 - base / base100) * 100);
-  return { price: base, perUnit, save };
+  return labelPrice(prod, w, h, qty);
 }
 
 function pricingRows(w, h, prod) {
   return (prod.pricing || []).map(row => ({
     qty: row.q,
-    ...computePrice(w, h, row.q, prod),
+    ...labelPrice(prod, w, h, row.q),
   }));
 }
 
@@ -59,7 +43,7 @@ export default function LabelConfigurator({ prod }) {
 
   // Read config from prod — falls back to defaults
   const shapes   = prod.lbl_shapes   || ['Circle', 'Oval', 'Square', 'Rectangle', 'Custom'];
-  const sizes    = prod.lbl_sizes    || ['2" × 2"', '3" × 3"', '4" × 4"'];
+  const sizes    = prod.lbl_sizes    || LABEL_DEFAULT_SIZES;
   const stocks   = prod.lbl_stocks   || ['Semi Gloss Paper'];
   const inks     = prod.lbl_ink      || ['CMYK (Full Colour)'];
   const finishes = prod.lbl_finishing || ['Standard'];

@@ -113,17 +113,62 @@ export function defaultOpts(prod) {
   return d;
 }
 
-// Label and sticker products use their own configurator: first quantity tier × size factor of the first listed size
-// (same maths as LabelConfigurator.jsx).
+// ─── Labels & stickers ───────────────────────────────────────────────────────
+// A label product is priced from a size × quantity price GRID that you fill in under Admin → Products.
+// Any cell you leave empty (and any custom size a customer types) falls back to the automatic formula:
+// quantity-tier price × √(width × height), never less than the tier price.
+export const LABEL_DEFAULT_SIZES = ['2" × 2"', '3" × 3"', '4" × 4"'];
+
+export function parseLabelSize(s) {
+  if (!s || String(s).includes('Custom')) return { w: 1, h: 1, custom: true };
+  const parts = String(s).replace(/"/g, '').split(/[×x]/i).map(p => parseFloat(p.trim()));
+  if (parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1])) return { w: parts[0], h: parts[1], custom: false };
+  return { w: 1, h: 1, custom: true };
+}
+// "2" × 2"" and "2x2" are the same size
+export const labelSizeKey = (w, h) => `${+parseFloat(w)}x${+parseFloat(h)}`;
+
+function labelAreaFactor(w, h) {
+  const area = parseFloat(w) * parseFloat(h);
+  if (!area || area <= 0) return 1;
+  return Math.max(1, Math.sqrt(area));
+}
+
+// Price from the automatic formula
+export function labelFormulaPrice(prod, w, h, qty) {
+  const table = prod?.pricing;
+  if (!table?.length) return null;
+  const row = table.find(r => Number(r.q) === Number(qty)) || table[0];
+  return +(Number(row.p) * labelAreaFactor(w, h)).toFixed(2);
+}
+
+// Price typed into the grid for this exact size and quantity (or null)
+export function labelGridPrice(prod, w, h, qty) {
+  const v = Number(prod?.lbl_grid?.[labelSizeKey(w, h)]?.[String(qty)]);
+  return Number.isFinite(v) && v > 0 ? v : null;
+}
+
+// What the customer pays (before rush/express) plus per-unit price and the saving versus the smallest quantity.
+export function labelPrice(prod, w, h, qty) {
+  const q = Number(qty);
+  const grid = labelGridPrice(prod, w, h, q);
+  const price = grid ?? labelFormulaPrice(prod, w, h, q);
+  if (price == null || !(q > 0)) return null;
+  const perUnit = +(price / q).toFixed(4);
+  const first = prod.pricing[0];
+  const firstQ = Number(first.q);
+  const firstPrice = labelGridPrice(prod, w, h, firstQ) ?? labelFormulaPrice(prod, w, h, firstQ);
+  const firstUnit = firstPrice / firstQ;
+  const save = q === firstQ || !(firstUnit > 0) ? null : Math.round((1 - perUnit / firstUnit) * 100);   // compare PER-UNIT prices
+  return { price, perUnit, save: save > 0 ? save : null, fromGrid: grid != null };
+}
+
 function labelStartingPrice(prod) {
   const first = prod?.pricing?.[0];
-  const base = Number(first?.p);
-  if (!(base > 0)) return 0;
-  const sizes = Array.isArray(prod.lbl_sizes) && prod.lbl_sizes.length ? prod.lbl_sizes : ['2" × 2"'];
-  const parts = String(sizes[0]).replace(/"/g, '').split(/[×x]/i).map(x => parseFloat(x.trim()));
-  const area = parts.length === 2 && !isNaN(parts[0]) && !isNaN(parts[1]) && !String(sizes[0]).includes('Custom') ? parts[0] * parts[1] : 1;
-  const factor = !area || area <= 0 ? 1 : Math.max(1, Math.sqrt(area));
-  return +(base * factor).toFixed(2);
+  if (!(Number(first?.p) > 0)) return 0;
+  const sizes = Array.isArray(prod.lbl_sizes) && prod.lbl_sizes.length ? prod.lbl_sizes : LABEL_DEFAULT_SIZES;
+  const { w, h } = parseLabelSize(sizes[0]);
+  return labelPrice(prod, w, h, first.q)?.price || 0;
 }
 
 // The price the product page shows when it first opens (default options, smallest quantity).
@@ -173,6 +218,19 @@ export function cleanProduct(p, fb) {
     : (typeof p.imgs === 'string' && p.imgs ? [p.imgs] : []);
   out.opts = Array.isArray(p.opts) ? p.opts.filter(g => g && Array.isArray(g.opts)) : (fb?.opts || []);
   if (p.sqft !== undefined && (p.sqft === null || typeof p.sqft !== 'object')) out.sqft = fb?.sqft;
+  if (p.lbl_grid !== undefined) {
+    const g = {};
+    if (p.lbl_grid && typeof p.lbl_grid === 'object' && !Array.isArray(p.lbl_grid)) {
+      Object.entries(p.lbl_grid).forEach(([sz, row]) => {
+        if (!row || typeof row !== 'object') return;
+        const clean = {};
+        Object.entries(row).forEach(([q, v]) => { const n = num(v); if (Number(q) > 0 && n > 0) clean[String(Number(q))] = +n.toFixed(2); });
+        if (Object.keys(clean).length) g[sz] = clean;
+      });
+    }
+    out.lbl_grid = g;
+  }
+  ['lbl_minInch', 'lbl_maxInch'].forEach(k => { if (p[k] !== undefined) out[k] = Number.isFinite(num(p[k])) && num(p[k]) > 0 ? num(p[k]) : 0; });
   ['lbl_shapes', 'lbl_sizes', 'lbl_stocks', 'lbl_ink', 'lbl_finishing'].forEach(k => {
     if (p[k] !== undefined) out[k] = strList(p[k], fb?.[k]);
   });

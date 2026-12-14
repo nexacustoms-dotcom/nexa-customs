@@ -203,7 +203,7 @@ export default function BackgroundRemover({ file, onConfirm, onSkip }) {
 
   const displayUrl = outlineOn && outlineUrl ? outlineUrl : (processedUrl || srcUrl);
 
-  async function useImage(useProcessed) {
+  async function confirmImage(useProcessed) {
     if (!useProcessed) { onConfirm(file); return; }
     const base = file.name.replace(/\.[^.]+$/, '');
     const suffix = outlineOn && outlineUrl ? '-sticker' : '-nobg';
@@ -301,11 +301,11 @@ export default function BackgroundRemover({ file, onConfirm, onSkip }) {
 
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
             {processedUrl && (
-              <button onClick={() => useImage(true)} className="btn btn-primary" style={{ justifyContent: 'center' }}>
+              <button onClick={() => confirmImage(true)} className="btn btn-primary" style={{ justifyContent: 'center' }}>
                 Use This Image →
               </button>
             )}
-            <button onClick={() => useImage(false)} className="btn btn-ghost" style={{ justifyContent: 'center' }}>
+            <button onClick={() => confirmImage(false)} className="btn btn-ghost" style={{ justifyContent: 'center' }}>
               {processedUrl ? 'Use Original Instead' : 'Skip, Use Original →'}
             </button>
           </div>

@@ -7,3 +7,6 @@ dist
 supabase/.temp
 vercel-debug.txt
 *.debug.txt
+
+# JPEG copies of product photos for the feeds; rebuilt on every deploy
+Public/feed-images/

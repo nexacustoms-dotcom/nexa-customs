@@ -21,7 +21,8 @@
     "pdfjs-dist": "^4.10.38",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^6.30.3"
+    "react-router-dom": "^6.30.3",
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "@sparticuz/chromium": "^149.0.0",

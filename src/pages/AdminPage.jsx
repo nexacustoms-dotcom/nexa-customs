@@ -1,5 +1,6 @@
 // Nexa Customs Admin Panel v2
 import { parseOrderItems } from '../lib/proofSpecs';
+import { parseLabelSize, labelSizeKey, labelFormulaPrice, labelPrice, LABEL_DEFAULT_SIZES } from '../lib/productPricing';
 import { useState, useRef, useEffect } from 'react';
 import { useApp, sendEmailJS } from '../context/AppContext';
 import { signIn, signOut, getAccessToken, authHeaders, sessionEmail } from '../lib/adminSession';
@@ -1647,6 +1648,8 @@ function FullProductEditor({ prod, onSave, onCancel }) {
         </div>
       )}
 
+      {p.label_configurator && <LabelPriceGrid p={p} upd={upd} />}
+
       {/* ── Pricing ── */}
       <div className="aform-section" style={{ marginBottom:18 }}>
         <div className="aform-title">💰 Pricing</div>
@@ -2365,6 +2368,127 @@ function OrdersTab() {
         .ord-stats { @media(max-width:640px) { grid-template-columns:1fr 1fr !important; } }
         .ord-layout { @media(max-width:1060px) { grid-template-columns:1fr !important; } }
       `}</style>
+    </div>
+  );
+}
+
+
+// ── Label & sticker price grid: one table of prices, sizes down the side, quantities across the top ──────────────
+function LabelPriceGrid({ p, upd }) {
+  const { prods, showToast } = useApp();
+  const [pct, setPct] = useState('');
+  const [copyFrom, setCopyFrom] = useState('');
+
+  const sizeList = Array.isArray(p.lbl_sizes) && p.lbl_sizes.length ? p.lbl_sizes : LABEL_DEFAULT_SIZES;
+  const sizes = sizeList.map(s => ({ label: s, ...parseLabelSize(s) })).filter(s => !s.custom);
+  const qtys = (p.pricing || []).map(t => Number(t.q)).filter(q => q > 0);
+  const grid = p.lbl_grid || {};
+  const keyOf = s => labelSizeKey(s.w, s.h);
+  const typed = (s, q) => { const v = Number(grid[keyOf(s)]?.[String(q)]); return v > 0 ? v : null; };
+  const auto = (s, q) => labelFormulaPrice(p, s.w, s.h, q);
+  const shown = (s, q) => typed(s, q) ?? auto(s, q);
+  const typedCount = sizes.reduce((n, s) => n + qtys.filter(q => typed(s, q) != null).length, 0);
+
+  function setCell(s, q, val) {
+    const g = JSON.parse(JSON.stringify(grid)); const k = keyOf(s); const n = parseFloat(val);
+    if (!(n > 0)) { if (g[k]) { delete g[k][String(q)]; if (!Object.keys(g[k]).length) delete g[k]; } }
+    else { (g[k] = g[k] || {})[String(q)] = +n.toFixed(2); }
+    upd('lbl_grid')(g);
+  }
+  function fillAll() {
+    const g = {};
+    sizes.forEach(s => qtys.forEach(q => { const v = shown(s, q); if (v > 0) (g[keyOf(s)] = g[keyOf(s)] || {})[String(q)] = v; }));
+    upd('lbl_grid')(g); showToast('Every cell now has a price you can edit');
+  }
+  function bump() {
+    const n = parseFloat(pct);
+    if (!Number.isFinite(n) || n === 0 || n <= -90) { showToast('Type a percentage such as 10 or -5'); return; }
+    const f = 1 + n / 100;
+    const g = {};
+    Object.entries(grid).forEach(([k, row]) => { g[k] = {}; Object.entries(row).forEach(([q, v]) => { g[k][q] = +(Number(v) * f).toFixed(2); }); });
+    upd('lbl_grid')(g);
+    upd('pricing')((p.pricing || []).map(t => ({ ...t, p: +(Number(t.p) * f).toFixed(2) })));   // the formula (custom sizes, empty cells) follows
+    setPct(''); showToast(`All prices ${n > 0 ? 'raised' : 'lowered'} by ${Math.abs(n)}%`);
+  }
+  function copyPrices() {
+    const src = prods.find(x => x.id === copyFrom);
+    if (!src) { showToast('Choose a product to copy from'); return; }
+    const srcQty = new Set((src.pricing || []).map(t => Number(t.q)));
+    const g = JSON.parse(JSON.stringify(grid)); let n = 0;
+    sizes.forEach(s => qtys.forEach(q => {
+      if (!srcQty.has(q)) return;
+      const r = labelPrice(src, s.w, s.h, q);
+      if (r?.price > 0) { (g[keyOf(s)] = g[keyOf(s)] || {})[String(q)] = r.price; n++; }
+    }));
+    upd('lbl_grid')(g); showToast(n ? `Copied ${n} prices from ${src.name}` : 'Nothing to copy: the quantities do not match');
+  }
+
+  const others = prods.filter(x => x.label_configurator && x.id !== p.id);
+  const cellStyle = { width: 92, padding: '6px 8px', fontSize: 12, textAlign: 'right' };
+
+  return (
+    <div className="aform-section" style={{ marginBottom: 18 }}>
+      <div className="aform-title">🧮 Price Grid — size × quantity</div>
+      <div style={{ fontSize: 12, color: 'var(--mu)', lineHeight: 1.6, marginBottom: 12 }}>
+        Type the price a customer pays for each size and quantity (before rush/express fees). An empty cell uses the automatic price shown in grey,
+        and so do custom sizes a customer types in. Sizes come from the <strong>Sizes</strong> box above and quantities from the <strong>Pricing</strong> tiers below, so add a new size or quantity there and it appears here.
+      </div>
+      {!sizes.length || !qtys.length ? (
+        <div style={{ fontSize: 12, color: '#f87171' }}>Add at least one size (above) and one quantity tier (below) to see the grid.</div>
+      ) : (
+        <>
+          <div style={{ overflowX: 'auto', border: '1px solid var(--bd)', borderRadius: 10 }}>
+            <table style={{ borderCollapse: 'collapse', width: '100%', minWidth: 120 + qtys.length * 100 }}>
+              <thead>
+                <tr style={{ background: 'var(--s2)' }}>
+                  <th style={{ textAlign: 'left', padding: '8px 12px', fontSize: 11, color: 'var(--mu)' }}>Size</th>
+                  {qtys.map(q => <th key={q} style={{ padding: '8px', fontSize: 11, color: 'var(--mu)', textAlign: 'right' }}>{q.toLocaleString()} pcs</th>)}
+                </tr>
+              </thead>
+              <tbody>
+                {sizes.map(s => (
+                  <tr key={s.label} style={{ borderTop: '1px solid var(--bd)' }}>
+                    <td style={{ padding: '6px 12px', fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap' }}>{s.label}</td>
+                    {qtys.map(q => {
+                      const t = typed(s, q), a = auto(s, q), val = shown(s, q);
+                      return (
+                        <td key={q} style={{ padding: '4px 6px', textAlign: 'right', verticalAlign: 'top' }}>
+                          <input type="number" min="0" step="0.01" className="ainp"
+                            style={{ ...cellStyle, borderColor: t != null ? 'var(--o)' : undefined }}
+                            aria-label={`${s.label}, ${q} pieces`}
+                            value={t ?? ''} placeholder={a != null ? a.toFixed(2) : ''}
+                            onChange={e => setCell(s, q, e.target.value)} />
+                          <div style={{ fontSize: 10, color: 'var(--mu)', marginTop: 2 }}>{val > 0 ? `$${(val / q).toFixed(3)} ea` : ''}</div>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div style={{ fontSize: 11, color: 'var(--mu)', marginTop: 6 }}>
+            {typedCount} of {sizes.length * qtys.length} cells set by you (orange). Remember to press <strong>Save</strong> at the bottom after editing.
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 12, alignItems: 'center' }}>
+            <button type="button" className="abtn" onClick={fillAll}>Fill every cell with the automatic price</button>
+            <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+              <input type="number" className="ainp" style={{ width: 80, fontSize: 12 }} placeholder="% e.g. 10" value={pct} onChange={e => setPct(e.target.value)} aria-label="Percent change for all prices" />
+              <button type="button" className="abtn" onClick={bump}>Raise / lower all prices</button>
+            </span>
+            {others.length > 0 && (
+              <span style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+                <select className="finp" style={{ fontSize: 12, padding: '7px 8px' }} value={copyFrom} onChange={e => setCopyFrom(e.target.value)} aria-label="Copy prices from">
+                  <option value="">Copy prices from…</option>
+                  {others.map(o => <option key={o.id} value={o.id}>{o.name}</option>)}
+                </select>
+                <button type="button" className="abtn" onClick={copyPrices}>Copy</button>
+              </span>
+            )}
+            <button type="button" className="abtn" style={{ color: '#f87171' }} onClick={() => { upd('lbl_grid')({}); showToast('Grid cleared — automatic prices are used'); }}>Clear grid</button>
+          </div>
+        </>
+      )}
     </div>
   );
 }
