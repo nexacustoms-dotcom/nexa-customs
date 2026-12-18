@@ -682,7 +682,14 @@ function CategoriesTab() {
 
 // ── APPEARANCE TAB ────────────────────────────────────────────────────────────
 function AppearanceTab() {
-  const { store, setStore, showToast } = useApp();
+  const { store, setStore, showToast, prods, cats, pages } = useApp();
+  // suggestions for the Link boxes of the hero cards: your main pages, categories, products and blog posts
+  const linkOptions = [...new Set([
+    '/products', '/quote', '/contact', '/about', '/blog', '/faq',
+    ...(cats || []).filter(c => !c.hidden).map(c => `/products/${c.id}`),
+    ...(prods || []).filter(x => !x.disabled).map(x => `/products/${x.cat}/${x.id}`),
+    ...(pages || []).filter(x => x.slug).map(x => `/blog/${x.slug}`),
+  ])];
   const [s, setS] = useState({ ...store });
   const upd = k => v => setS(prev => ({ ...prev, [k]: v }));
   const updE = k => e => setS(prev => ({ ...prev, [k]: e.target.value }));
@@ -823,6 +830,42 @@ function AppearanceTab() {
             ]), { ico:'🖨️', title:'New Slide', sub:'Subtitle here', img:'' }])}
               style={{ padding:'8px 14px', borderRadius:8, border:'1px solid var(--o)', background:'rgba(249,115,22,.1)', color:'var(--o)', fontSize:12, fontWeight:600, cursor:'pointer' }}>
               + Add Slide
+            </button>
+          </div>
+
+          {/* Hero cards — the three picture cards on the right of the home page (computers only) */}
+          <div className="afg" style={{ marginTop: 22, paddingTop: 18, borderTop: '1px solid var(--bd)' }}>
+            <label className="aflbl">Hero Cards — right side of the home page (computers only)</label>
+            <p style={{ fontSize: 11, color: 'var(--mu)', marginBottom: 12, lineHeight: 1.65 }}>
+              The picture cards beside the headline. They do not show on phones. Fill in <strong>at least 2 cards with a photo</strong> to use your own; leave them empty and the site shows your popular products automatically.
+              Each card can open any page: type an address such as <code>/products/vinyl-banners</code> or pick one from the list that appears, or paste a full web address.
+            </p>
+            {[0, 1, 2].map(i => {
+              const c = (s.hero_cards || [])[i] || {};
+              const setCard = (f, v) => {
+                const arr = [0, 1, 2].map(k => ({ ...((s.hero_cards || [])[k] || {}) }));
+                arr[i] = { ...arr[i], [f]: v };
+                upd('hero_cards')(arr);
+              };
+              return (
+                <div key={i} style={{ border: '1px solid var(--bd)', borderRadius: 10, padding: 14, marginBottom: 10, background: 'var(--s2)' }}>
+                  <div style={{ fontWeight: 700, fontSize: 12, marginBottom: 8 }}>Card {i + 1}{c.img ? '' : ' — no photo yet'}</div>
+                  <ImageUpload label="Photo" value={c.img || ''} onChange={v => setCard('img', v)} folder="branding" note="Landscape photo (4:3) at least 800 px wide looks best." />
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 8 }}>
+                    <div><label className="aflbl" style={{ fontSize: 10 }}>Title</label>
+                      <input className="ainp" value={c.title || ''} onChange={e => setCard('title', e.target.value)} placeholder="Vinyl Banners" /></div>
+                    <div><label className="aflbl" style={{ fontSize: 10 }}>Small text on the right <span style={{ color: 'var(--mu)' }}>(optional)</span></label>
+                      <input className="ainp" value={c.sub || ''} onChange={e => setCard('sub', e.target.value)} placeholder="from $32.00" /></div>
+                  </div>
+                  <div style={{ marginTop: 8 }}><label className="aflbl" style={{ fontSize: 10 }}>Link — where the card goes when clicked</label>
+                    <input className="ainp" list="hero-link-options" value={c.link || ''} onChange={e => setCard('link', e.target.value)} placeholder="/products/signs-banners" /></div>
+                </div>
+              );
+            })}
+            <datalist id="hero-link-options">{linkOptions.map(o => <option key={o} value={o} />)}</datalist>
+            <button type="button" onClick={() => { upd('hero_cards')([]); showToast('Hero cards cleared — press Save All Appearance'); }}
+              style={{ padding: '8px 14px', borderRadius: 8, border: '1px solid var(--bd)', background: 'transparent', color: 'var(--mu)', fontSize: 12, cursor: 'pointer' }}>
+              Use automatic cards instead
             </button>
           </div>
         </div>
@@ -1625,9 +1668,7 @@ function FullProductEditor({ prod, onSave, onCancel }) {
             ].map(([key,label,hint]) => (
               <div key={key} className="aform-grp">
                 <label className="aform-lbl">{label}</label>
-                <input className="ainp" placeholder={hint}
-                  value={Array.isArray(p[key]) ? p[key].join(', ') : (p[key]||'')}
-                  onChange={e => upd(key)(e.target.value.split(',').map(x=>x.trim()).filter(Boolean))} />
+                <CommaListInput placeholder={hint} value={p[key]} onChange={upd(key)} />
               </div>
             ))}
             <div className="aform-grp">
@@ -2373,11 +2414,33 @@ function OrdersTab() {
 }
 
 
+// Text box for a comma-separated list. Keeps exactly what you type (so you can type a comma and a space),
+// and only passes the cleaned-up list to the product.
+function CommaListInput({ value, onChange, placeholder }) {
+  const asText = v => Array.isArray(v) ? v.join(', ') : (v || '');
+  const [text, setText] = useState(asText(value));
+  const lastSent = useRef(asText(value));
+  useEffect(() => {                      // product changed from outside (e.g. the grid's add/remove size)
+    const t = asText(value);
+    if (t !== lastSent.current) { setText(t); lastSent.current = t; }
+  }, [value]);
+  function change(e) {
+    const raw = e.target.value;
+    setText(raw);
+    const list = raw.split(',').map(x => x.trim()).filter(Boolean);
+    lastSent.current = list.join(', ');
+    onChange(list);
+  }
+  return <input className="ainp" placeholder={placeholder} value={text} onChange={change} onBlur={() => setText(lastSent.current)} />;
+}
+
 // ── Label & sticker price grid: one table of prices, sizes down the side, quantities across the top ──────────────
 function LabelPriceGrid({ p, upd }) {
   const { prods, showToast } = useApp();
   const [pct, setPct] = useState('');
   const [copyFrom, setCopyFrom] = useState('');
+  const [newW, setNewW] = useState('');
+  const [newH, setNewH] = useState('');
 
   const sizeList = Array.isArray(p.lbl_sizes) && p.lbl_sizes.length ? p.lbl_sizes : LABEL_DEFAULT_SIZES;
   const sizes = sizeList.map(s => ({ label: s, ...parseLabelSize(s) })).filter(s => !s.custom);
@@ -2394,6 +2457,19 @@ function LabelPriceGrid({ p, upd }) {
     if (!(n > 0)) { if (g[k]) { delete g[k][String(q)]; if (!Object.keys(g[k]).length) delete g[k]; } }
     else { (g[k] = g[k] || {})[String(q)] = +n.toFixed(2); }
     upd('lbl_grid')(g);
+  }
+  function addSize() {
+    const w = parseFloat(newW), h = parseFloat(newH);
+    if (!(w > 0) || !(h > 0)) { showToast('Type a width and a height, e.g. 2 and 3'); return; }
+    if (sizeList.some(x => { const q = parseLabelSize(x); return !q.custom && labelSizeKey(q.w, q.h) === labelSizeKey(w, h); })) { showToast('That size is already in the grid'); return; }
+    upd('lbl_sizes')([...sizeList, `${+w}" × ${+h}"`]);
+    setNewW(''); setNewH(''); showToast(`Added ${+w}" × ${+h}" — remember to Save`);
+  }
+  function removeSize(s) {
+    if (sizeList.length <= 1) { showToast('Keep at least one size'); return; }
+    if (!window.confirm(`Remove ${s.label} and its prices from this product?`)) return;
+    upd('lbl_sizes')(sizeList.filter(x => x !== s.label));
+    const g = JSON.parse(JSON.stringify(grid)); delete g[keyOf(s)]; upd('lbl_grid')(g);
   }
   function fillAll() {
     const g = {};
@@ -2448,7 +2524,11 @@ function LabelPriceGrid({ p, upd }) {
               <tbody>
                 {sizes.map(s => (
                   <tr key={s.label} style={{ borderTop: '1px solid var(--bd)' }}>
-                    <td style={{ padding: '6px 12px', fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap' }}>{s.label}</td>
+                    <td style={{ padding: '6px 12px', fontSize: 12, fontWeight: 600, whiteSpace: 'nowrap' }}>
+                      {s.label}
+                      <button type="button" title={`Remove ${s.label}`} aria-label={`Remove size ${s.label}`} onClick={() => removeSize(s)}
+                        style={{ marginLeft: 8, background: 'none', border: 'none', color: '#f87171', cursor: 'pointer', fontSize: 13, padding: 0 }}>✕</button>
+                    </td>
                     {qtys.map(q => {
                       const t = typed(s, q), a = auto(s, q), val = shown(s, q);
                       return (
@@ -2469,6 +2549,15 @@ function LabelPriceGrid({ p, upd }) {
           </div>
           <div style={{ fontSize: 11, color: 'var(--mu)', marginTop: 6 }}>
             {typedCount} of {sizes.length * qtys.length} cells set by you (orange). Remember to press <strong>Save</strong> at the bottom after editing.
+          </div>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 12, alignItems: 'center' }}>
+            <span style={{ fontSize: 12, fontWeight: 700 }}>Add a size:</span>
+            <input type="number" min="0" step="0.25" className="ainp" style={{ width: 70, fontSize: 12 }} placeholder="Width" value={newW} onChange={e => setNewW(e.target.value)} aria-label="New size width in inches" />
+            <span style={{ color: 'var(--mu)' }}>×</span>
+            <input type="number" min="0" step="0.25" className="ainp" style={{ width: 70, fontSize: 12 }} placeholder="Height" value={newH} onChange={e => setNewH(e.target.value)} aria-label="New size height in inches"
+              onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); addSize(); } }} />
+            <span style={{ color: 'var(--mu)', fontSize: 12 }}>inches</span>
+            <button type="button" className="abtn" onClick={addSize}>+ Add size</button>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 12, alignItems: 'center' }}>
             <button type="button" className="abtn" onClick={fillAll}>Fill every cell with the automatic price</button>

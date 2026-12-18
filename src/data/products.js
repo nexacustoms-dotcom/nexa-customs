@@ -6572,6 +6572,7 @@ export const DEFAULT_STORE = {
     { t: "Our vehicle wrap turned so many heads. Professional from design to installation.", a: "Priya R.", co: "Priya's Catering", i: "P" },
     { t: "Ordered 5,000 flyers for a campaign — on time, vibrant colours, unbeatable pricing.", a: "Lisa T.", co: "Marketing Director", i: "L" },
   ],
+  hero_cards: [],
   footer_copy: '© 2026 Nexa Customs Inc. All rights reserved.',
   favicon: '🖨',
 };

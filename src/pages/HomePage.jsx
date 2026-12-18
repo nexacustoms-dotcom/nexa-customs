@@ -33,7 +33,17 @@ export default function HomePage() {
   const pickFrom = cat => prods.find(x => x.cat === cat && hasPhoto(x) && (x.badge === 'Most Popular' || x.badge === 'Best Seller')) || prods.find(x => x.cat === cat && hasPhoto(x));
   let collage = ['business-cards', 'signs-banners', 'flyers-postcards'].map(pickFrom).filter(Boolean);
   if (collage.length < 3) collage = [...collage, ...prods.filter(x => hasPhoto(x) && !collage.includes(x))].slice(0, 3);
-  const showCollage = collage.length >= 2;
+  const autoCards = collage.map(x => ({ key: x.id, name: x.name, img: (x.imgs || []).find(Boolean), sub: `from $${startingPrice(x).toFixed(2)}`, href: `/products/${x.cat}/${x.id}` }));
+  // Cards set in Admin → Appearance → Hero Cards (used when at least two have a photo); otherwise the automatic ones
+  const customCards = (Array.isArray(store.hero_cards) ? store.hero_cards : []).filter(c => c && typeof c.img === 'string' && c.img).slice(0, 3)
+    .map((c, i) => ({ key: 'c' + i, name: String(c.title || ''), img: c.img, sub: String(c.sub || ''), href: String(c.link || '').trim() }));
+  const cards = customCards.length >= 2 ? customCards : autoCards;
+  const showCollage = cards.length >= 2;
+  function openCard(e, href) {
+    if (!href) { e.preventDefault(); return; }
+    if (/^https?:\/\//i.test(href) || e.metaKey || e.ctrlKey || e.shiftKey) return;     // outside links and new-tab clicks work as normal
+    e.preventDefault(); navigate(href.startsWith('/') ? href : '/' + href); window.scrollTo(0, 0);
+  }
 
   return (
     <div>
@@ -73,11 +83,11 @@ export default function HomePage() {
           {showCollage && (
             <div className="hero-collage" aria-label="Popular products">
               <div className="hero-collage-glow" />
-              {collage.map((x, i) => (
-                <button key={x.id} type="button" className={`hero-card hero-card-${i + 1}`} onClick={() => showProduct(x)} aria-label={`${x.name}, from $${startingPrice(x).toFixed(2)}`}>
-                  <img src={imgUrl((x.imgs || []).find(Boolean), 640, 70)} alt={x.name} width="640" height="480" decoding="async" loading={i === 0 ? 'eager' : 'lazy'} />
-                  <span className="hero-card-cap"><strong>{x.name}</strong><em>from ${startingPrice(x).toFixed(2)}</em></span>
-                </button>
+              {cards.map((c, i) => (
+                <a key={c.key} href={c.href || undefined} className={`hero-card hero-card-${i + 1}`} onClick={e => openCard(e, c.href)} aria-label={[c.name, c.sub].filter(Boolean).join(', ') || 'Featured'}>
+                  <img src={imgUrl(c.img, 640, 70)} alt={c.name} width="640" height="480" decoding="async" loading={i === 0 ? 'eager' : 'lazy'} />
+                  {(c.name || c.sub) && <span className="hero-card-cap"><strong>{c.name}</strong><em>{c.sub}</em></span>}
+                </a>
               ))}
             </div>
           )}
